@@ -46,7 +46,7 @@
 | 9 | 🚗➡️ 오른쪽 차선 | 오른쪽 차선 · 오른차선 · 차선을오른쪽으로 | change lane right · right lane | 오른쪽 차선으로 변경 |
 | 10 | 🅿️ 주차 | 주차해 · 주차 · 파킹 | park · parking · pull over | 목적지 주차 베이로 입차 → 완료! |
 
-→ `js/data/commands.js` 의 파서가 **띄어쓰기 없이도** 인식하고, **QA에서 125개 문장 전수 감사 0오류**입니다.
+→ `js/data/commands.js` 의 파서가 **띄어쓰기 없이도** 인식하고, **QA에서 167개 문장(기본 125 + STT 오인식 보강 42) 전수 감사 0오류**입니다.
 
 ## 🎮 2가지 모드
 
@@ -124,8 +124,8 @@ tests/ qa_ai_drive_3d.py   자동 QA (데스크톱 1280 · 모바일 390 · 2D �
 ## 🧪 자동 QA
 
 ```bash
-python3 tests/qa_ai_drive_3d.py local     # 로컬 99/99 PASS
-python3 tests/qa_ai_drive_3d.py live      # 라이브 검증
+python3 tests/qa_ai_drive_3d.py local     # 로컬 126/126 PASS
+python3 tests/qa_ai_drive_3d.py live      # 라이브 126/126 PASS
 ```
 
 자세한 결과는 [docs/QA-REPORT.md](docs/QA-REPORT.md), 사용법은 [docs/PLAY-GUIDE.md](docs/PLAY-GUIDE.md).

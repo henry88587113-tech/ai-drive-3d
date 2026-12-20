@@ -1,26 +1,27 @@
 # 🧪 AI 드라이브 · 내비게이션 3D — QA 리포트
 
-- 일시: **2026-12-20 (KST)**
+- 일시: **2026-12-20 (KST)** · P0 수리 검증 반영 (`?v=20261220-ad2`, `sw.js ad3d-v2`, 커밋 `66e33de`)
 - 대상: 로컬 (`/workspace/ai-drive-3d/`) · 라이브 (`https://henry88587113-tech.github.io/ai-drive-3d/`)
 - 자동 테스트: `tests/qa_ai_drive_3d.py` (Playwright · Chromium headless · SwiftShader)
-- 스크린샷·증빙: `/workspace/downloads/qa-ai-drive-3d/` (`desktop_*`, `mobile_*`, `fallback_*`, `live-desktop_*`, `live-mobile_*`, `live-fallback_*`, `*.xlsx`, `qa_results_local.json`, `qa_results_live.json`)
+- 스크린샷·증빙: `/workspace/downloads/qa-ai-drive-3d/` (`desktop_*`, `mobile_*`, `fallback_*`, `p0_*`, `live-desktop_*`, `live-mobile_*`, `live-fallback_*`, `live-p0_*`, `*.xlsx`, `qa_results_local.json`, `qa_results_live.json`)
 
 ## 결과 요약
 
-| 실행 | 데스크톱 1280 | 모바일 390 | WebGL 우회 | 7개국어 | 합계 |
-|---|---|---|---|---|---|
-| **로컬** | 66/66 | 22/22 | 5/5 | 6/6 | **99/99 PASS** |
-| **라이브 (GitHub Pages)** | 66/66 | 22/22 | 5/5 | 6/6 | **99/99 PASS** |
+| 실행 | 데스크톱 1280 | 모바일 390 | WebGL 우회 | 7개국어 | **P0 실전** | 합계 |
+|---|---|---|---|---|---|---|
+| **로컬** | 67/67 | 22/22 | 5/5 | 6/6 | **26/26** | **126/126 PASS** |
+| **라이브 (GitHub Pages)** | 67/67 | 22/22 | 5/5 | 6/6 | **26/26** | **126/126 PASS** |
 
 - 콘솔 오류 **0** · 404 **0** · pageerror **0** (라이브 전체)
 - 가로 넘침 **0px** (데스크톱 · 모바일 390 · 2D 모드)
-- 비한국어 화면 잔존 한글 **0건** (7개국어 사전 277키 × 7언어 빈칸 0 + 실제 화면 6개 외국어 × 4페이지 감사)
+- 비한국어 화면 잔존 한글 **0건** (7개국어 사전 **281키** × 7언어 빈칸 0 + 실제 화면 6개 외국어 × 4페이지 감사)
 
 ---
 
-## 1) 음성 명령 파서 전수 감사 — 10종(11개 id) · 125문장 **0오류**
+## 1) 음성 명령 파서 전수 감사 — 10종(11개 id) · **167문장 0오류**
 
-- 한국어 무공백/공백 · 영어 무공백/공백 · 단음절(`서`, `가`) · 오인식 방지(`ahead` 제외) 포함 **125건 모두 기대한 명령으로 매핑** (`ok=125/125`, `bad=[]`)
+- 한국어 무공백/공백 · 영어 무공백/공백 · 단음절(`서`, `가`, `고`, `고고`) · 오인식 방지(`ahead` 제외) 포함 **기본 125건 + STT 오인식 보강 42건 = 167건 모두 기대한 명령으로 매핑** (`ok=167/167`, `bad=[]`)
+- STT 보강: `자회전·우애전·오른·레프트·라이트·고스트레이트·쭉가·쭈욱·유튼·멈추·멈쳐·스탑·잠깐·느리게·천천이·조심·파크·출발해` 등 / `고`·`고고`·`서`·`가` 는 **exact 전용**(`고속도로`·`가서`·`서울` 등은 명령 아님)
 - 11개 명령 id 모두 인식: `straight · left · right · uturn · stop · slow · go · honk · laneLeft · laneRight · park`
 - 구제 칩 보기: 명령마다 **3개 · 정답 포함 · 중복 0** (11/11)
 
@@ -123,7 +124,7 @@
 
 ## 8) 7개국어 (ko · en · ja · zh · vi · id · es)
 
-- 사전 **277키 × 7언어** 빈칸 0 · 6개 외국어에 **한글 0건**
+- 사전 **281키 × 7언어** 빈칸 0 · 6개 외국어에 **한글 0건** (P0에서 `play.heard`·`play.micNotAllowed`·`play.micNoSpeech`·`play.micBlocked` 4키 추가)
 - 실제 화면 감사: 학습 언어 English로 두고 UI 6개 외국어 × (`#/` 홈 · `#/book` 도감 · `#/admin` 관리자 · `#/play?mode=2d` 2D 플레이) → **잔존 한글 0건**
 - 日本語 전환 즉시 번역 확인 (`ナビが話したら声で運転！3Dの街の道で8つのミッションをクリアしよう！`)
 - 한국어 UI 정상 · `localStorage` 에 언어 저장
@@ -135,11 +136,40 @@
 - 외부 요청은 무료 성우 음성 서버 1곳뿐 · 로그인 없음 · 서버 0 · **추가 비용 0원**
 - `error-reporter.js` `data-bmn-site="aidrive3d"` 로드 확인
 
-## 10) 참고 (헤드리스 환경 한계)
+## 10) P0 실전 검증 — 마이크·카운트다운·STT (2026-12-20 ad2, 로컬·라이브 26/26 PASS)
+
+가짜 `SpeechRecognition` 을 페이지 로드 전 주입해 **실제 이벤트 흐름(interim/final/error/start)** 을 그대로 재현하고, 성우 음성은 실제 `younggo-voice-api` 로 재생해 검증했습니다.
+
+| # | 검증 | 실측 결과 |
+|---|---|---|
+| ① | 진입 직후 내비 안내(`announce`) 재생 중 | `paused=true`, `reasons=['speech']`, 남은 시간 8.00초 유지 |
+| ① | 내비 음성 재생 중 카운트다운 미감소 | 1.1초 경과 후에도 `remain 8.00 → 8.00` (감소 0.00초) · 음성 `source=voice-api`, HTTP 200 |
+| ① | 음성 종료 후 재개 | `paused=false` · 남은 시간 7.96초(보존) → 0.65초 뒤 7.30초(감소 시작) |
+| ① | **5초 안전 타임아웃** | 4.6초까지 `speech` 정지 유지 → 5.0초에 자동 재개(`remain` 감소) |
+| ② | **마이크 듣는 중 3초 대기** | `listening=true` · `reasons=['listen']` · `remain 7.99` 정지 · **`빵빵! 쿵!` 0회 · 하트 3 · failsStep 0** |
+| ② | 마이크 끄고 0.3초 유예 | 120ms 시점 정지 유지 → 0.42초 뒤 재개 → 남은 시간 감소 |
+| ③ | `recog.interimResults` | `true` · `start()` 호출 확인 |
+| ③ | 잘못된 중간 인식(정답 직진, 인식 ‘우회전’) | 말풍선 **`🎤 듣는 중: "우회전"`** 표시만 · 실행 0 · 감점 0 · 하트 3 |
+| ③ | 정답 중간 인식 ‘직진’ | **즉시 `phase=moving` · `recog.stop()`** · 최종 결과 없이 직진 완료 → 다음 단계 ‘우회전’ |
+| ③ | 우회전 단계 중간 인식 ‘우회전’ | 즉시 차 회전 시작 · 뒤늦게 온 `isFinal` 결과 **무시** · 차 위치 `[1,0]`, 방향 `E` → 주차 단계 (하트 3) |
+| ③ | 최종(`isFinal`) 결과 ‘주차해’ | 주차 실행 → 미션 완료 카드 (`doneCount=1`) |
+| ④ | `not-allowed` | *“마이크 권한이 꺼져 있어요 — 주소창 🔒에서 허용하거나, 아래 버튼/자판으로 운전해 주세요!”* + 빠른 버튼 줄·자판 줄 `pulse-hint` 강조 |
+| ④ | `no-speech` | *“소리가 안 들렸어요! 한 번 더 누르거나 아래 버튼을 눌러 주세요!”* · 하트 3 |
+| ④ | `network` | *“지금 브라우저에서 음성 인식이 막혀 있어요. 아래 버튼/자판으로 똑같이 운전할 수 있어요!”* + 버튼 줄 강조(1.0초까지 유지 → 1.5초에 해제) |
+| ④ | 오류 뒤 상태 | 하트 그대로 · 마이크 꺼짐 · 0.3초 유예 뒤 카운트다운 재개 |
+| ④ | `recog.start()` 예외 | 기존 인식기 `abort()` 후 새 인식기로 재시도 → 듣기 성공 · 한 번 더 누르면 중지 |
+| ⑤ | 파서 확장 전수 | 기존 125 + STT 오인식 42 = **167문장 `ok=167/167`, `bad=[]`** |
+| ⑥ | 7개국어 | **281키 × 7언어** 빈칸 0 · 외국어 6개에 한글 0 |
+| ⑥ | 가로 넘침 · 콘솔 | 플레이 1280 화면 넘침 **0px** · 콘솔 오류 **0** · 404 **0** · pageerror **0** |
+
+- 라이브 스크린샷: `/workspace/downloads/qa-ai-drive-3d/live-p0_01_interim_bubble.png` (듣는 중 말풍선·카운트다운 8 정지), `live-p0_02_error_not_allowed.png`, `live-p0_03_error_network.png` (안내 말풍선·버튼 줄 강조) · 로컬 `p0_04_final_complete.png`
+- 구현 요약: `js/screens/play.js` — 카운트다운 **이유별 일시정지**(`speech`·`listen`, 재개 시 `deadline += 멈춘 시간`, `speech`는 5초 상한) · `setListening()` 0.3초 유예 재개 · `onVoiceInterim()` 실시간 말풍선+정답 즉시 실행(1글자 exact `가`·`서`·`고`는 최종 결과에서) · `handleVoiceError()` 원인별 안내 · `flashQuickButtons()` 1.5초 강조 / `js/core/voice.js` — `interimResults=true`, `onInterim` 분리 / `js/data/commands.js` — STT 오인식 키워드 보강 / `css/style.css` — `.pulse-hint` 애니메이션
+
+## 11) 참고 (헤드리스 환경 한계)
 
 - 헤드리스 Chromium에서 오디오 장치가 없을 때 `AudioContext encountered an error…` / `Error creating WebGL context` 같은 **브라우저 내부 메시지**가 드물게/필연적으로 콘솔에 찍힙니다. 전자는 QA 실행 인자(`--disable-features=AudioServiceOutOfProcess`)로 제거되어 **실측 0건**, 후자는 WebGL 차단 시나리오에서만 예상대로 나타나 해당 검증에서만 분리 집계했습니다.
 - 헤드리스에는 TTS 음성 엔진이 없어 `speechSynthesis` 폴백은 “호출 시도(`fallbackTried`)까지”만 확인됩니다. 실제 폰·PC 브라우저에서는 내장 음성으로 읽어 줍니다.
-- 마이크 음성 인식(Web Speech API)은 헤드리스에서 실제 마이크를 쓸 수 없어, **파서 125문장 감사 + voice 경로 주입(`__adPlay.micCmd`)으로 로직을 검증**했습니다. 실기기에서 🎤 버튼으로 한 번 확인해 주세요.
+- 마이크 음성 인식(Web Speech API)은 헤드리스에서 실제 마이크를 쓸 수 없어, **파서 167문장 감사 + 가짜 `SpeechRecognition` 주입으로 interim/final/error/start 이벤트를 그대로 재현해 검증**했습니다(위 10번). 실기기에서도 🎤 버튼으로 한 번 확인해 주세요.
 - SwiftShader 소프트웨어 렌더링은 첫 프레임 셰이더 준비에 몇 초 걸리며, 3D FPS가 낮으면 자동으로 가벼운 품질(그림자 끄기·해상도 낮춤)로 전환합니다.
 
 ---
@@ -148,7 +178,7 @@
 
 ```bash
 cd /workspace/ai-drive-3d
-python3 tests/qa_ai_drive_3d.py local          # 로컬 99/99
-python3 tests/qa_ai_drive_3d.py live           # 라이브 99/99
-python3 tests/qa_ai_drive_3d.py local desktop  # 특정 묶음만 (desktop|mobile|fallback|i18n)
+python3 tests/qa_ai_drive_3d.py local          # 로컬 126/126
+python3 tests/qa_ai_drive_3d.py live           # 라이브 126/126
+python3 tests/qa_ai_drive_3d.py local desktop  # 특정 묶음만 (desktop|mobile|fallback|i18n|p0)
 ```
