@@ -2,23 +2,23 @@
 // · ① 내비 따라 운전(안내 → 카운트다운 → 말/자판/버튼 → 부드럽게 실행) ② 자유 길찾기(목적지를 주고 스스로 말로 운전)
 // · 실수/미응답 → "빵빵! 쿵!" 하트 -1 · 두 번 실수하면 큰 그림 칩 3개 구제 · 하트 0 → 재도전 팝업
 // · 황금 표준: 모바일 3D 80%+ 오픈 · 상단 1줄 📍 지금 할 일 · 하단 슬림바 · 🐢 느리게(0.75배속·8초) 기본 ON
-import { createStage, THREE } from '../three/engine.js?v=20261220-ad1';
-import { createCity } from '../three/drive3d.js?v=20261220-ad1';
-import { t, tFor, esc, setLang, getLang, LANGS } from '../core/i18n.js?v=20261220-ad1';
-import { toast, ICON_X, openModal, closeModal } from '../core/ui.js?v=20261220-ad1';
-import * as sfx from '../core/sfx.js?v=20261220-ad1';
-import { speak, stopSpeak, unlockAudio } from '../core/tts.js?v=20261220-ad1';
-import * as store from '../core/store.js?v=20261220-ad1';
-import { speechSupported, createRecognizer, SPEECH_LANG } from '../core/voice.js?v=20261220-ad1';
-import { reportWebGLError, showWebGLFallback, isWebGLError } from '../core/webgl-fallback.js?v=20261220-ad1';
-import { langDropHtml, HUB_URL } from './common.js?v=20261220-ad1';
-import { mountInstallButtons, triggerInstall } from '../core/pwa.js?v=20261220-ad1';
+import { createStage, THREE } from '../three/engine.js?v=20261220-ad2';
+import { createCity } from '../three/drive3d.js?v=20261220-ad2';
+import { t, tFor, esc, setLang, getLang, LANGS } from '../core/i18n.js?v=20261220-ad2';
+import { toast, ICON_X, openModal, closeModal } from '../core/ui.js?v=20261220-ad2';
+import * as sfx from '../core/sfx.js?v=20261220-ad2';
+import { speak, stopSpeak, unlockAudio } from '../core/tts.js?v=20261220-ad2';
+import * as store from '../core/store.js?v=20261220-ad2';
+import { speechSupported, createRecognizer, SPEECH_LANG } from '../core/voice.js?v=20261220-ad2';
+import { reportWebGLError, showWebGLFallback, isWebGLError } from '../core/webgl-fallback.js?v=20261220-ad2';
+import { langDropHtml, HUB_URL } from './common.js?v=20261220-ad2';
+import { mountInstallButtons, triggerInstall } from '../core/pwa.js?v=20261220-ad2';
 import {
   MISSIONS, MISSION_MAP, TOTAL_MISSIONS, DESTS, DEST_IDS, CMD_IDS, CMD_ICON, CMD_DISTRACTORS, FREE_DESTS, FREE_START, FREE_HINTS,
   navTextFor, praiseFor, failHintFor, BUMP_TEXT, initDriveState, buildManeuver, pathLength, pointAt,
   centerOf, stopLine, bayPoint, DIRV, rotLeft, rotRight, oppDir, yawOfDir, tierFor, pickMission, TIERS,
-} from '../data/game.js?v=20261220-ad1';
-import { parseCommand, makeRescueChoices } from '../data/commands.js?v=20261220-ad1';
+} from '../data/game.js?v=20261220-ad2';
+import { parseCommand, makeRescueChoices } from '../data/commands.js?v=20261220-ad2';
 
 const FREE_MODE = 'free', LISTEN_MODE = 'listen';
 
@@ -49,6 +49,39 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
   };
   let city = null; let stage = null; let board = null; let recog = null;
   let raf2d = 0; let last2dTs = 0;
+
+  // =====================================================================
+  // 카운트다운 일시정지 (내비 음성 재생 중 · 마이크 듣는 중 → 완전 정지)
+  // =====================================================================
+  const CD_SPEECH_MAX_MS = 5000;        // 내비 음성이 아무리 길어도 최대 5초만 멈춤
+  const cdPause = { reasons: {}, since: 0, speechTimer: 0 };
+  let listenResumeTimer = 0;
+  let voiceSess = 0;
+  function countdownPaused() { return Object.keys(cdPause.reasons).length > 0; }
+  function pauseCountdownFor(reason) {
+    if (!cdPause.reasons[reason]) {
+      if (!countdownPaused()) cdPause.since = performance.now();
+      cdPause.reasons[reason] = true;
+    }
+    if (reason === 'speech') {
+      clearTimeout(cdPause.speechTimer);
+      cdPause.speechTimer = setTimeout(() => { resumeCountdownFor('speech'); }, CD_SPEECH_MAX_MS);
+    }
+  }
+  function resumeCountdownFor(reason) {
+    if (!cdPause.reasons[reason]) return;
+    delete cdPause.reasons[reason];
+    if (reason === 'speech') { clearTimeout(cdPause.speechTimer); cdPause.speechTimer = 0; }
+    if (countdownPaused()) return;
+    const now = performance.now();
+    const held = cdPause.since ? Math.max(0, now - cdPause.since) : 0;
+    cdPause.since = 0;
+    if (held > 0 && S.countdown.running && S.phase === 'answer') S.countdown.deadline += held;
+  }
+  function resetCountdownPause() {
+    clearTimeout(cdPause.speechTimer); cdPause.speechTimer = 0;
+    cdPause.reasons = {}; cdPause.since = 0;
+  }
 
   // =====================================================================
   // 화면 뼈대 (황금 표준 레이아웃)
@@ -316,7 +349,12 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
     const r = rate ?? (S.slow ? 0.75 : 1.0);
     const seq = ++ttsSeq;
     try { window.__adLastTtsUi = { text: String(text || '').slice(0, 140), lang, rate: r, tag: tag || '', seq, ts: Date.now() }; } catch (_) {}
-    return speak(text, lang, { rate: r, tag });
+    // 🛑 내비 음성이 다 말할 때까지 카운트다운 완전 일시정지 (최대 5초 안전 타임아웃)
+    pauseCountdownFor('speech');
+    const done = () => { if (seq === ttsSeq) resumeCountdownFor('speech'); };
+    let p;
+    try { p = speak(text, lang, { rate: r, tag }); } catch (_) { done(); return Promise.resolve(false); }
+    return Promise.resolve(p).then((ok) => { done(); return ok; }, () => { done(); return false; });
   }
 
   // =====================================================================
@@ -582,6 +620,7 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
     const total = S.slow ? 8 : 5;
     S.countdown.total = total; S.countdown.remain = total; S.countdown.lastTick = Math.ceil(total);
     S.countdown.deadline = performance.now() + total * 1000;
+    if (countdownPaused()) cdPause.since = performance.now(); // 멈춘 상태에서 새로 시작해도 꺼진 시점부터 정확히 재개
     S.countdown.running = true;
     updateCountdownUi();
   }
@@ -763,6 +802,7 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
   // =====================================================================
   function startRound() {
     stopSpeak(); clearOverlays();
+    resetCountdownPause();
     S.anim = null; S.playMode = LISTEN_MODE; S.free.dest = null;
     hideRetry(); el.page.classList.remove('is-modal');
     const st = store.loadState();
@@ -865,7 +905,7 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
     return cands[(S.free.round || 0) % cands.length];
   }
   function startFree(dest) {
-    stopSpeak(); clearOverlays(); S.anim = null;
+    stopSpeak(); clearOverlays(); resetCountdownPause(); S.anim = null;
     S.playMode = FREE_MODE; S.mission = null; S.stepIndex = 0; S.rescue = null;
     const d = dest || chooseFreeDest();
     S.free.dest = d; S.free.hintShown = false; S.free.atDest = false; S.free.round = (S.free.round || 0) + 1;
@@ -957,8 +997,12 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
   // =====================================================================
   function setPlayMode(m) {
     if (m === S.playMode && (m === LISTEN_MODE ? S.mission : S.free.dest)) return;
-    stopSpeak(); S.anim = null; S.listening = false; try { recog && recog.abort && recog.abort(); } catch (_) {}
-    el.mic.classList.remove('listening');
+    stopSpeak(); S.anim = null; voiceSess += 1;
+    try { recog && recog.abort && recog.abort(); } catch (_) {}
+    recog = null;
+    clearTimeout(listenResumeTimer); listenResumeTimer = 0;
+    S.listening = false; el.mic.classList.remove('listening');
+    resetCountdownPause();
     if (m === FREE_MODE) startFree();
     else { hideComplete(); startRound(); }
     updateModeUi();
@@ -979,31 +1023,118 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
   }
 
   // =====================================================================
-  // 음성 인식 · 입력
+  // 음성 인식 · 입력 (실시간 interim 표시 + 정답 즉시 실행 + 원인별 안내)
   // =====================================================================
+  function setListening(on) {
+    const next = !!on;
+    S.listening = next;
+    el.mic.classList.toggle('listening', next);
+    if (next) {
+      clearTimeout(listenResumeTimer); listenResumeTimer = 0;
+      pauseCountdownFor('listen');          // 🎤 듣는 동안 카운트다운 완전 정지
+    } else if (cdPause.reasons.listen) {
+      // 마이크가 꺼지고 0.3초 유예 뒤 결과가 없으면 그때 재개
+      clearTimeout(listenResumeTimer);
+      listenResumeTimer = setTimeout(() => {
+        listenResumeTimer = 0;
+        if (!S.listening) resumeCountdownFor('listen');
+      }, 300);
+    }
+  }
+  let flashTimer = 0;
+  function flashQuickButtons() {
+    const nodes = [el.chips, el.cmdInput.closest('.vcmd-row')].filter(Boolean);
+    nodes.forEach((n) => { n.classList.remove('pulse-hint'); void n.offsetWidth; n.classList.add('pulse-hint'); });
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => {
+      flashTimer = 0;
+      nodes.forEach((n) => { try { n.classList.remove('pulse-hint'); } catch (_) {} });
+    }, 1500);
+  }
+  function expectedVoiceMatches(cmd, norm) {
+    // 1글자 정확 일치('가'·'서'·'고')는 말이 더 이어질 수 있어(예: "서행") 최종 결과에서 실행
+    if (String(norm || '').length < 2) return false;
+    if (S.phase === 'rescue') return !!S.rescue && cmd === S.rescue.expected;
+    if (S.phase === 'free') return true;         // 자유 길찾기는 모든 명령이 정답
+    if (S.phase !== 'answer') return false;
+    const step = currentStep();
+    return !!step && cmd === step.cmd;
+  }
+  function onVoiceInterim(text) {
+    const it = String(text || '').trim();
+    if (!it || cleaned) return;
+    const p = parseCommand(it);
+    try { window.__adLastInterim = { text: it, cmd: p.ok ? p.cmd : null, ts: Date.now() }; } catch (_) {}
+    setBubble(`🎤 ${t('play.heard')}: "${it}"`, 'info', 9000);
+    if (!p.ok) return;
+    if (!expectedVoiceMatches(p.cmd, p.norm)) return;
+    // ⚡ 정답 명령과 일치하는 중간 인식 → 최종(isFinal) 기다리지 않고 즉시 실행!
+    voiceSess += 1;                              // 뒤늦게 오는 최종 결과는 무시
+    try { recog && recog.stop && recog.stop(); } catch (_) {}
+    setListening(false);
+    sfx.sfxTap();
+    handleCommand([it], 'voice', it);
+  }
+  function onVoiceFinal(alts, text) {
+    voiceSess += 1;
+    setListening(false);
+    handleCommand(alts && alts.length ? alts : [text], 'voice', text);
+  }
+  function handleVoiceError(code) {
+    const c = String(code || 'error');
+    setListening(false);
+    if (c === 'aborted') return;
+    if (c === 'not-allowed' || c === 'service-not-allowed') {
+      setBubble(t('play.micNotAllowed'), 'hint', 6800); flashQuickButtons(); return;
+    }
+    if (c === 'no-speech') {
+      setBubble(t('play.micNoSpeech'), 'info', 4800); flashQuickButtons(); return;
+    }
+    if (c === 'network' || c === 'audio-capture' || c === 'language-not-supported' || c === 'start-failed' || c === 'error') {
+      setBubble(t('play.micBlocked'), 'hint', 6800); flashQuickButtons(); return;
+    }
+    setBubble(t('play.tryAgain'), 'info', 3600);
+  }
   function onMic() {
     if (S.phase === 'moving' || S.phase === 'free-moving' || S.phase === 'done' || S.phase === 'retry') return;
     if (!speechSupported()) {
-      setBubble(t('play.micUnsupported'), 'hint', 3600); toast(t('play.micUnsupported'), 3200);
+      setBubble(t('play.micBlocked'), 'hint', 4800); toast(t('play.micUnsupported'), 3200); flashQuickButtons();
       return;
     }
-    if (S.listening) { try { recog && recog.stop(); } catch (_) {} return; }
+    if (S.listening) {                           // 한 번 더 누르면 중지
+      voiceSess += 1;
+      try { recog && recog.stop && recog.stop(); } catch (_) {}
+      setListening(false);
+      return;
+    }
     stopSpeak(); sfx.sfxTap(); unlockOnce();
-    recog = createRecognizer({
+    // 이미 돌던 인식기가 있으면 안전하게 abort() 후 새로 시작
+    if (recog) { try { recog.abort && recog.abort(); } catch (_) {} recog = null; }
+    const sess = ++voiceSess;
+    const make = () => createRecognizer({
       lang: SPEECH_LANG[S.lang] || 'ko-KR',
-      onStart: () => { S.listening = true; el.mic.classList.add('listening'); setBubble(t('play.listening'), 'info', 9000); },
-      onResult: (text, alts) => handleCommand(alts && alts.length ? alts : [text], 'voice', text),
-      onError: (code) => {
-        if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'network') setBubble(t('play.micDenied'), 'hint', 6000);
-        else setBubble(t('play.tryAgain'), 'info');
+      onStart: () => {
+        if (sess !== voiceSess) return;
+        setListening(true);
+        setBubble(t('play.listening'), 'info', 9000);
       },
-      onEnd: () => { S.listening = false; el.mic.classList.remove('listening'); },
+      onInterim: (it) => { if (sess === voiceSess) onVoiceInterim(it); },
+      onResult: (text, alts) => { if (sess === voiceSess) onVoiceFinal(alts, text); },
+      onError: (code) => { if (sess === voiceSess) handleVoiceError(code); },
+      onEnd: () => { if (sess === voiceSess) setListening(false); },
     });
-    if (!recog) { setBubble(t('play.micUnsupported'), 'hint'); return; }
+    recog = make();
+    if (!recog) { setBubble(t('play.micBlocked'), 'hint', 4800); flashQuickButtons(); return; }
+    setListening(true);
+    setBubble(t('play.listening'), 'info', 9000);
     try {
       recog.start();
-      S.listening = true; el.mic.classList.add('listening'); setBubble(t('play.listening'), 'info', 9000);
-    } catch (_) {}
+    } catch (_) {
+      // start() 예외(예: 이미 돌던 인식기) → abort 후 한 번만 새로 시작
+      try { recog.abort && recog.abort(); } catch (_e) {}
+      recog = make();
+      try { recog.start(); } catch (_e2) { handleVoiceError('start-failed'); }
+    }
   }
   function sendInput() {
     const txt = el.cmdInput.value.trim();
@@ -1030,9 +1161,10 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
     }
     // 애니메이션
     if (S.anim) stepAnim(Math.max(dtReal, 0.0001));
-    // 카운트다운
+    // 카운트다운 (내비 음성 재생 중 · 마이크 듣는 중에는 완전 일시정지)
     if (S.phase === 'answer' && S.countdown.running) {
-      S.countdown.remain = Math.max(0, (S.countdown.deadline - now) / 1000);
+      const cdNow = countdownPaused() ? (cdPause.since || now) : now;
+      S.countdown.remain = Math.max(0, (S.countdown.deadline - cdNow) / 1000);
       const ce = Math.ceil(S.countdown.remain);
       if (ce !== S.countdown.lastTick) {
         S.countdown.lastTick = ce;
@@ -1125,7 +1257,7 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
       rescueChoices: S.rescue ? S.rescue.choices.slice() : [], rescueExpected: S.rescue ? S.rescue.expected : null,
       completeOpen: !el.completeCard.classList.contains('hidden'), retryOpen: !el.retryCard.classList.contains('hidden'),
       doneCount: store.getDoneCount(), freeCount: store.getFreeCount(),
-      lang: S.lang, slow: S.slow, use2d: S.use2d, round: S.round, listening: S.listening,
+      lang: S.lang, slow: S.slow, use2d: S.use2d, round: S.round, listening: S.listening, countdownPaused: countdownPaused(), cdPauseReasons: Object.keys(cdPause.reasons),
       panelExpanded: S.panelExpanded, panelCollapsed: el.panel.classList.contains('m-collapsed'),
       car: { x: +S.car.x.toFixed(2), z: +S.car.z.toFixed(2), at: [...S.car.at], dir: S.car.dir, lane: S.car.lane, edge: S.car.edge, yaw: +S.car.yaw.toFixed(3) },
       freeDest: S.free.dest, freeAtDest: S.free.atDest, freeHintShown: S.free.hintShown,
@@ -1149,6 +1281,14 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
       else if (S.phase === 'answer' && !S.countdown.running && S.countdown.holdRemain != null) { S.countdown.deadline = performance.now() + S.countdown.holdRemain * 1000; S.countdown.holdRemain = null; S.countdown.running = true; updateCountdownUi(); }
     },
     finishAnim: () => { let guard = 0; while (S.anim && guard++ < 400) stepAnim(0.05); },
+    // P0 검증용 훅: 카운트다운 일시정지 상태 · 마이크 듣는 상태 시뮬레이션 · 긴 음성 테스트
+    countdownPause: () => ({
+      paused: countdownPaused(), reasons: Object.keys(cdPause.reasons), since: cdPause.since,
+      remain: +S.countdown.remain.toFixed(2), deadline: S.countdown.deadline, total: S.countdown.total,
+    }),
+    simListening: (on) => setListening(on),
+    speakTest: (text) => { speakSafe(String(text || ''), S.lang, { rate: 1, tag: 'qa' }); },
+    speechPauseTest: () => pauseCountdownFor('speech'),
     retryHere: () => onRetryHere(),
     nextMission: () => startRound(),
     startRound,
@@ -1164,6 +1304,7 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
 
   return () => {
     cleaned = true;
+    resetCountdownPause(); clearTimeout(listenResumeTimer); listenResumeTimer = 0; clearTimeout(flashTimer); flashTimer = 0;
     try { stopSpeak(); } catch (_) {}
     try { if (recog) recog.abort && recog.abort(); } catch (_) {}
     clearTimeout(bubbleTimer);

@@ -3,7 +3,7 @@
 // · 새로고침 · 앱을 껐다 켜도 그대로 남습니다. 서버·로그인·결제 0원.
 import {
   MISSIONS, MISSION_MAP, TOTAL_MISSIONS, CMD_IDS, DESTS, FREE_DESTS, tierFor, missionDoneCount,
-} from '../data/game.js?v=20261220-ad1';
+} from '../data/game.js?v=20261220-ad2';
 
 const KEY = 'ad3d_v1';
 const LANG_KEY = 'ad3d_learning_lang_v1';

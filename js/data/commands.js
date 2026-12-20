@@ -1,7 +1,7 @@
 // 🚗 AI 드라이브 · 내비게이션 3D — 핵심 음성 명령 10종 해석기 (오프라인 0원 규칙 기반 · 한국어/English · 무공백 OK!)
 // 예) "우회전" · "오른쪽으로가" · "turnright" · "go straight" · "왼쪽차선으로바꿔" · "makeauturn" · "멈춰" · "park"
 // 우선순위: 차선변경 → 유턴 → 정지 → 천천히 → 경적 → 주차 → 직진 → 좌회전 → 우회전 → 출발
-import { CMD_IDS } from './game.js?v=20261220-ad1';
+import { CMD_IDS } from './game.js?v=20261220-ad2';
 
 export function normOf(s) {
   return String(s || '').toLowerCase()
@@ -19,32 +19,32 @@ const TABLE = [
     'changelaneright', 'changelanetoright', 'moverightlane', 'rightlane', 'lanetotheright', 'gotorightlane', 'changeright',
   ] },
   { cmd: 'uturn', kws: [
-    '유턴', '돌아', '돌려', '되돌아', '유턴해', 'makeauturn', 'makeuturn', 'uturn', 'turnaround', 'turnback', 'turnabout',
+    '유턴', '돌아', '돌려', '되돌아', '유턴해', '유턴요', '유턴하', '돌아가', '유튼', 'makeauturn', 'makeuturn', 'uturn', 'turnaround', 'turnback', 'turnabout',
   ] },
   { cmd: 'stop', kws: [
-    '정지', '멈춰', '멈춤', '멈춰줘', '멈춰요', '스톱', '정차', '브레이크', 'stop', 'halt', 'freeze', 'brake',
+    '정지', '멈춰', '멈춤', '멈춰줘', '멈춰요', '멈추', '멈쳐', '스톱', '스탑', '정차', '브레이크', '잠깐', 'stop', 'halt', 'freeze', 'brake',
   ], exact: ['서', '서줘'] },
   { cmd: 'slow', kws: [
-    '천천히', '서행', '슬로우', '살살', '조심히', 'slowdown', 'slow', 'slowly', 'careful', 'carefully', 'slower',
+    '천천히', '천천이', '느리게', '서행', '슬로우', '살살', '조심', '조심히', 'slowdown', 'slow', 'slowly', 'careful', 'carefully', 'slower',
   ] },
   { cmd: 'honk', kws: [
     '빵빵', '경적', '빠앙', '빵', '빵하고', 'honk', 'beep', 'horn', 'toot',
   ] },
   { cmd: 'park', kws: [
-    '주차', '파킹', '세워', '세워줘', 'parking', 'park', 'pullover', 'pullin',
+    '주차', '주차해', '파킹', '파크', '세워', '세워줘', 'parking', 'park', 'pullover', 'pullin',
   ] },
   { cmd: 'straight', kws: [
-    '직진', '앞으로', '곧장', '똑바로', '앞쪽', '계속가', 'gostraight', 'straight', 'forward', 'goforward', 'driveon', 'ahead', 'keepgoing',
+    '직진', '직진해', '직진요', '앞으로', '곧장', '똑바로', '앞쪽', '계속가', '쭉가', '쭈욱', '스트레이트', '고스트레이트', 'gostraight', 'straight', 'forward', 'goforward', 'driveon', 'ahead', 'keepgoing',
   ] },
   { cmd: 'left', kws: [
-    '좌회전', '왼쪽', '왼편', '좌측', 'turnleft', 'goleft', 'left',
+    '좌회전', '왼쪽', '왼편', '좌측', '레프트', '턴레프트', '자회전', '좌해전', 'turnleft', 'goleft', 'left',
   ] },
   { cmd: 'right', kws: [
-    '우회전', '오른쪽', '오른편', '우측', 'turnright', 'goright', 'right',
+    '우회전', '오른쪽', '오른편', '우측', '오른', '라이트', '턴라이트', '우애전', '우해전', 'turnright', 'goright', 'right',
   ] },
   { cmd: 'go', kws: [
-    '출발', '가요', '가줘', '가세요', '가자', '움직여', '시작', 'go', 'start', 'drive', 'proceed', 'move', 'letsgo',
-  ], exact: ['가'] },
+    '출발', '출발해', '가요', '가줘', '가세요', '가자', '움직여', '시작', 'go', 'start', 'drive', 'proceed', 'move', 'letsgo',
+  ], exact: ['가', '고', '고고'] },
 ];
 
 function kwsOf(entry) {

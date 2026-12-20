@@ -1,11 +1,11 @@
 // 🚗 AI 드라이브 · 내비게이션 3D — 📖 한/영 운전 표현 도감 + 🪪 면허증 스탬프 (카드별 한/영 🔊)
-import { t, esc } from '../core/i18n.js?v=20261220-ad1';
-import { header, bindHeader, footer } from './common.js?v=20261220-ad1';
-import * as sfx from '../core/sfx.js?v=20261220-ad1';
-import { speak, stopSpeak, unlockAudio } from '../core/tts.js?v=20261220-ad1';
-import * as store from '../core/store.js?v=20261220-ad1';
-import { TIERS, TOTAL_MISSIONS } from '../data/game.js?v=20261220-ad1';
-import { BOOK_CARDS } from '../data/i18n-dict.js?v=20261220-ad1';
+import { t, esc } from '../core/i18n.js?v=20261220-ad2';
+import { header, bindHeader, footer } from './common.js?v=20261220-ad2';
+import * as sfx from '../core/sfx.js?v=20261220-ad2';
+import { speak, stopSpeak, unlockAudio } from '../core/tts.js?v=20261220-ad2';
+import * as store from '../core/store.js?v=20261220-ad2';
+import { TIERS, TOTAL_MISSIONS } from '../data/game.js?v=20261220-ad2';
+import { BOOK_CARDS } from '../data/i18n-dict.js?v=20261220-ad2';
 
 function stampCard(tier, s) {
   const got = s.stamps && s.stamps[tier.code];

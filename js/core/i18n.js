@@ -2,7 +2,7 @@
 // · 브라우저 자동번역(notranslate)은 잠그고, 우리 사전(i18n-dict.js)으로만 번역합니다.
 // · UI 언어(7개국어 드롭다운 🌐 한국어 ▾)와 별개로, 게임 안 학습 언어 [🇰🇷 한국어(말문클릭) | 🇺🇸 English(영고)]는
 //   store.js / town.js 에서 따로 관리합니다. (UI=일본어 + 학습=한국어 조합 가능)
-import { DICT, LANGS } from '../data/i18n-dict.js?v=20261220-ad1';
+import { DICT, LANGS } from '../data/i18n-dict.js?v=20261220-ad2';
 
 const IDX = { en: 1, ja: 2, zh: 3, vi: 4, id: 5, es: 6 };
 const LS_KEY = 'ad3d_ui_lang_v1';

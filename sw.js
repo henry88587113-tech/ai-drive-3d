@@ -1,6 +1,6 @@
 // 🚗 AI 드라이브 · 내비게이션 3D — 서비스 워커 (network-first: 항상 최신 배포를 먼저 받고, 오프라인이면 캐시!)
 // GitHub Pages 하위 경로(/ai-drive-3d/)에서도 스코프가 정확히 맞도록 모든 경로를 상대 경로로 씁니다.
-const VERSION = 'ad3d-v1-2026-12-20';
+const VERSION = 'ad3d-v2-2026-12-20';
 const CORE = [
   './',
   './index.html',

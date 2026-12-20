@@ -929,3 +929,11 @@ body.slow-mode .mc-hint { font-size: 13px; }
   .cd-ring b { font-size: 22px; }
   .cd-bar { width: 60px; }
 }
+
+/* 🎤 음성 인식 막힘·권한 안내 시 아래 빠른 버튼 줄 1.5초 반짝 강조 */
+.vcmd-chips.pulse-hint, .vcmd-row.pulse-hint { animation: quickPulse 1.5s ease-out; border-radius: 12px; }
+@keyframes quickPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 196, 60, 0); }
+  14%, 44%, 74% { box-shadow: 0 0 0 3px rgba(255, 196, 60, .95), 0 0 18px 4px rgba(255, 196, 60, .75); }
+  29%, 59%, 88% { box-shadow: 0 0 0 0 rgba(255, 196, 60, .15); }
+}

@@ -1,8 +1,8 @@
 // 🚗 AI 드라이브 · 내비게이션 3D — 살아 숨 쉬는 밝은 3D 도심 도로 (사거리·횡단보도·신호등·유턴·공사장·버스·목적지 5곳)
 // · 모든 것이 코드로 만든 절차적 3D (외부 모델·이미지 파일 0개 → 0원 · 빠른 로딩)
 // · 3x3 사거리 격자(24 간격) + 외곽 도로. 오른쪽 통행 2차선.
-import { THREE, canvasTex, std, makeLabelSprite } from './engine.js?v=20261220-ad1';
-import { DIRV, centerOf, stopLine, bayPoint, DESTS, DEST_IDS, WORLD_HALF, rightVec } from '../data/game.js?v=20261220-ad1';
+import { THREE, canvasTex, std, makeLabelSprite } from './engine.js?v=20261220-ad2';
+import { DIRV, centerOf, stopLine, bayPoint, DESTS, DEST_IDS, WORLD_HALF, rightVec } from '../data/game.js?v=20261220-ad2';
 
 const ROADS = [-24, 0, 24];      // 사거리 x·z 좌표
 const ROAD_HALF = 4;             // 아스팔트 반폭 (2차선)

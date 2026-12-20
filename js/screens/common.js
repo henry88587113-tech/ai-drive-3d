@@ -1,7 +1,7 @@
 // 🚗 AI 드라이브 · 내비게이션 3D — 공통 헤더(🌐 7개국어 드롭다운 · 🏠 홈 · 📲 앱 설치) · 사용법 모달 · 푸터
-import { t, getLang, setLang, LANGS, esc } from '../core/i18n.js?v=20261220-ad1';
-import { openModal, closeModal, ICON_X } from '../core/ui.js?v=20261220-ad1';
-import { mountInstallButtons } from '../core/pwa.js?v=20261220-ad1';
+import { t, getLang, setLang, LANGS, esc } from '../core/i18n.js?v=20261220-ad2';
+import { openModal, closeModal, ICON_X } from '../core/ui.js?v=20261220-ad2';
+import { mountInstallButtons } from '../core/pwa.js?v=20261220-ad2';
 
 export const HUB_URL = 'https://henry88587113-tech.github.io/playon-3d/#/';
 export const HUB_HOME = 'https://henry88587113-tech.github.io/playon-3d/#/';

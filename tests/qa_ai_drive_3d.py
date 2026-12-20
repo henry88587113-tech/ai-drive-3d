@@ -173,12 +173,41 @@ PARSER_CASES = [
   ("안녕하세요", None), ("편의점 가서 물 사", None), ("", None), ("12345", None), ("hello world", None),
 ]
 
+# =====================================================================
+# 1-b) STT 오인식 보강 문장 (한국어 발음·음성인식이 자주 틀리는 말)
+# =====================================================================
+STT_CASES = [
+  # 좌회전
+  ("자회전", "left"), ("좌해전", "left"), ("레프트", "left"), ("턴레프트", "left"),
+  # 우회전
+  ("우애전", "right"), ("우해전", "right"), ("오른", "right"), ("라이트", "right"), ("턴라이트", "right"),
+  # 직진
+  ("고스트레이트", "straight"), ("직진해", "straight"), ("직진요", "straight"), ("스트레이트", "straight"), ("쭉가", "straight"), ("쭈욱", "straight"),
+  # 유턴
+  ("유튼", "uturn"), ("유턴해", "uturn"), ("유턴요", "uturn"), ("돌아가", "uturn"), ("유턴하세요", "uturn"),
+  # 정지
+  ("멈추", "stop"), ("멈쳐", "stop"), ("스탑", "stop"), ("브레이크", "stop"), ("잠깐", "stop"), ("서", "stop"), ("서줘", "stop"),
+  # 천천히
+  ("느리게", "slow"), ("천천이", "slow"), ("조심", "slow"), ("조심히", "slow"),
+  # 주차
+  ("주차해", "park"), ("파크", "park"),
+  # 출발 (단음절 '고'·'고고'는 exact 로만 매칭)
+  ("출발해", "go"), ("고", "go"), ("고고", "go"),
+  # 오인식 방지: exact 키워드('고'·'서'·'가')가 들어 있어도 다른 단어는 명령이 아님
+  ("고속도로", None), ("그 고", None), ("가서", None), ("서울", None), ("이거", None), ("야호", None),
+]
+
 def audit_parser(pg, tag="parser"):
     cases = [{"text": t, "expect": e} for t, e in PARSER_CASES]
     res = pg.evaluate("""(cases) => cases.map(c => { const p = window.__ad.parseCommand(c.text); return { text: c.text, expect: c.expect, got: p.ok ? p.cmd : null, kw: p.keyword }; })""", cases)
     bad = [r for r in res if r["got"] != r["expect"]]
     cats = sorted(set(r["expect"] for r in res if r["expect"]))
     chk(tag, f"파서 전수 감사 {len(cases)}건 (한·영 무공백·10종) 0오류", len(bad) == 0, f"ok={len(res)-len(bad)}/{len(res)} cats={len(cats)} bad={bad[:4]}")
+    # STT 오인식 보강 문장 감사
+    stt = [{"text": t, "expect": e} for t, e in STT_CASES]
+    sres = pg.evaluate("""(cases) => cases.map(c => { const p = window.__ad.parseCommand(c.text); return { text: c.text, expect: c.expect, got: p.ok ? p.cmd : null, kw: p.keyword }; })""", stt)
+    sbad = [r for r in sres if r["got"] != r["expect"]]
+    chk(tag, f"STT 오인식 보강 {len(stt)}문장 (발음 오인식·exact 방지) 0오류", len(sbad) == 0, f"ok={len(sres)-len(sbad)}/{len(sres)} bad={sbad[:4]}")
     # 11개 명령 id 모두 커버
     chk(tag, "파서가 10종 명령(차선 2키 포함 11개 id) 모두 인식", len(cats) == 11 and set(cats) == {"straight", "left", "right", "uturn", "stop", "slow", "go", "honk", "laneLeft", "laneRight", "park"}, cats)
     # 칩 보기 3개(정답 포함)
@@ -663,7 +692,7 @@ def run_lang(b, tag=None, live=False):
     ctx, pg, logs = newpage(b, viewport={"width": 1280, "height": 800}, locale="ko-KR")
     pg.goto(BASE + "#/", wait_until="load"); pg.wait_for_timeout(700)
     audit = pg.evaluate("""async () => {
-      const mod = await import('./js/data/i18n-dict.js?v=20261220-ad1');
+      const mod = await import('./js/data/i18n-dict.js?v=20261220-ad2');
       const D = mod.DICT; const langs = mod.LANGS.map(l => l.code);
       const hangul = /[\\uAC00-\\uD7A3\\u3130-\\u318F]/;
       const missing = []; const hangulLeak = []; const empty = [];
@@ -704,11 +733,226 @@ def run_lang(b, tag=None, live=False):
     ctx.close()
 
 # =====================================================================
+# 7) P0 실전 검증 — 내비 음성·마이크 듣기 카운트다운 정지 · STT interim 즉시 실행 · 오류 안내
+#    (헤드리스에 마이크가 없으니 SpeechRecognition 을 가짜로 주입해 실제 이벤트 흐름을 그대로 재현)
+# =====================================================================
+FAKE_SR_JS = r"""
+  window.__fakeSRList = [];
+  window.__fakeSR = null;
+  class FakeSR {
+    constructor() {
+      this.lang = ''; this.interimResults = false; this.maxAlternatives = 1; this.continuous = false;
+      this.started = false; this.stopped = false; this.aborted = false;
+      this.onstart = null; this.onresult = null; this.onerror = null; this.onend = null;
+      window.__fakeSRList.push(this); window.__fakeSR = this;
+    }
+    start() {
+      if (window.__fakeSRThrowNext) { window.__fakeSRThrowNext = false; const e = new Error('already started'); e.name = 'InvalidStateError'; throw e; }
+      this.started = true; this.stopped = false; this.aborted = false;
+      if (this.onstart) this.onstart();
+    }
+    stop() { this.stopped = true; }
+    abort() { this.aborted = true; this.started = false; }
+  }
+  window.SpeechRecognition = FakeSR; window.webkitSpeechRecognition = FakeSR;
+  window.__fakeEmit = (transcript, isFinal) => {
+    const r = [{ transcript: transcript, confidence: 0.92 }];
+    r.isFinal = !!isFinal;
+    window.__fakeSR.onresult({ resultIndex: 0, results: [r] });
+  };
+  window.__fakeError = (code) => {
+    window.__fakeSR.onerror({ error: code });
+    if (window.__fakeSR.onend) window.__fakeSR.onend();
+  };
+"""
+
+def run_p0(b, tag=None, live=False):
+    tag = tag or ("live-p0" if live else "p0")
+    ctx, pg, logs = newpage(b, viewport={"width": 1280, "height": 800}, locale="ko-KR")
+    pg.add_init_script(FAKE_SR_JS)
+    pg.goto(BASE + "#/play", wait_until="load")
+    ok = wait_for(pg, "!!window.__adPlay && window.__adPlay.state().phase === 'answer'", 20000)
+    ann = pg.evaluate("window.__adPlay && window.__adPlay.countdownPause ? window.__adPlay.countdownPause() : null")
+    chk(tag, "① 진입 직후: 내비 안내(announce) 재생 중 카운트다운 일시정지('speech')", ok and ann and ann["paused"] and "speech" in ann["reasons"], ann)
+    wait_for(pg, "!window.__adPlay.countdownPause().paused", 9000)
+    reset_cd(pg)
+
+    # ---- ① 내비 음성 재생 중 타이머 미감소 ----
+    pg.evaluate("(t) => window.__adPlay.speakTest(t)", "앞으로 직진하세요! 천천히 안전하게 운전하세요!")
+    pg.wait_for_timeout(160)
+    c1 = pg.evaluate("window.__adPlay.countdownPause()")
+    pg.wait_for_timeout(1100)
+    c2 = pg.evaluate("window.__adPlay.countdownPause()")
+    wait_for(pg, "!!(window.__adLastTts && window.__adLastTts.apiOk)", 2500)
+    tt = pg.evaluate("window.__adLastTts")
+    chk(tag, "① 내비 음성 재생 중 카운트다운 미감소 (1.1초 경과 · 남은 시간 그대로)", c1["paused"] and "speech" in c1["reasons"] and c2["paused"] and abs(c2["remain"] - c1["remain"]) <= 0.08 and c1["remain"] >= 7.5, {"c1": c1, "c2": c2})
+    chk(tag, "① 재생된 음성은 성우 서버(younggo-voice-api) 실제 응답", bool(tt and tt.get("apiOk") and tt.get("source") == "voice-api" and tt.get("status") == 200), {k: tt.get(k) for k in ("text", "source", "apiOk", "status", "voice")} if tt else None)
+    ended = wait_for(pg, "!window.__adPlay.countdownPause().paused", 7000)
+    c3 = pg.evaluate("window.__adPlay.countdownPause()")
+    pg.wait_for_timeout(650)
+    c4 = pg.evaluate("window.__adPlay.countdownPause()")
+    chk(tag, "① 성우 음성이 끝난 직후부터 카운트다운 재개 (남은 시간 보존 후 감소)", ended and (not c3["paused"]) and abs(c3["remain"] - c1["remain"]) <= 0.3 and (c3["remain"] - c4["remain"]) >= 0.35, {"ended": ended, "c3": c3, "c4": c4})
+
+    # ---- ①-b 최대 5초 안전 타임아웃 (음성이 아무리 길어도 5초 뒤 자동 재개 · 결정적 검증) ----
+    wait_for(pg, "!window.__adPlay.countdownPause().paused", 6000)
+    reset_cd(pg)
+    pg.evaluate("window.__adPlay.speechPauseTest()")
+    pg.wait_for_timeout(200)
+    k1 = pg.evaluate("window.__adPlay.countdownPause()")
+    pg.wait_for_timeout(4400)
+    k2 = pg.evaluate("window.__adPlay.countdownPause()")
+    pg.wait_for_timeout(900)
+    k3 = pg.evaluate("window.__adPlay.countdownPause()")
+    chk(tag, "① 내비 음성 5초 안전 타임아웃: 4.6초까지 정지 유지 → 5초 뒤 자동 재개", k1["paused"] and "speech" in k1["reasons"] and k2["paused"] and "speech" in k2["reasons"] and (not k3["paused"]) and ("speech" not in k3["reasons"]) and k3["remain"] < k1["remain"] - 0.1, {"k1": k1, "k2": k2, "k3": k3})
+    try: pg.evaluate("window.__ad.tts.stopSpeak()")
+    except Exception: pass
+    pg.wait_for_timeout(250)
+    wait_for(pg, "!window.__adPlay.countdownPause().paused", 2000)
+    reset_cd(pg)
+
+    # ---- ② 마이크 듣는 중 카운트다운 완전 정지 (3초 대기해도 빵빵! 쿵! 0회) ----
+    s0 = st(pg)
+    pg.evaluate("window.__adPlay.simListening(true)")
+    pg.wait_for_timeout(3000)
+    l1 = st(pg)
+    cp = pg.evaluate("window.__adPlay.countdownPause()")
+    chk(tag, "② 마이크 듣는 중 3초 대기 → 빵빵! 쿵! 0회 · 하트 3 유지 · 카운트다운 완전 정지", l1["listening"] and "listen" in cp["reasons"] and l1["hearts"] == 3 and l1["failsStep"] == 0 and l1["phase"] == "answer" and "빵빵" not in (l1.get("bubble") or "") and l1["countdown"]["running"] and abs(cp["remain"] - s0["countdown"]["remain"]) <= 0.2, {"s0": s0["countdown"], "l1": {"hearts": l1["hearts"], "failsStep": l1["failsStep"], "bubble": l1["bubble"], "cd": l1["countdown"]}, "cp": cp})
+    pg.evaluate("window.__adPlay.simListening(false)")
+    pg.wait_for_timeout(120)
+    g1 = pg.evaluate("window.__adPlay.countdownPause()")
+    pg.wait_for_timeout(420)
+    g2 = pg.evaluate("window.__adPlay.countdownPause()")
+    pg.wait_for_timeout(700)
+    g3 = pg.evaluate("window.__adPlay.countdownPause()")
+    chk(tag, "② 마이크 끄고 0.3초 유예 뒤 카운트다운 재개", g1["paused"] and (not g2["paused"]) and (g2["remain"] - g3["remain"]) >= 0.3, {"g1": g1, "g2": g2, "g3": g3})
+
+    # ---- ④ SpeechRecognition 오류별 친절 안내 + 버튼 줄 반짝 강조 ----
+    reset_cd(pg)
+    pg.click("#pg-mic"); pg.wait_for_timeout(150)
+    s = st(pg)
+    sr_info = pg.evaluate("({has: !!window.__fakeSR, interim: !!(window.__fakeSR && window.__fakeSR.interimResults), started: !!(window.__fakeSR && window.__fakeSR.started)})")
+    chk(tag, "🎤 마이크 시작 → listening=true · recog.interimResults=true · start() 호출", s["listening"] and sr_info["has"] and sr_info["interim"] and sr_info["started"], {"listening": s["listening"], "sr": sr_info})
+    pg.evaluate("window.__fakeError('not-allowed')")
+    pg.wait_for_timeout(120)
+    s = st(pg)
+    cls = pg.evaluate("({chips: document.querySelector('#pg-chips').classList.contains('pulse-hint'), row: document.querySelector('#pg-dock .vcmd-row').classList.contains('pulse-hint')})")
+    chk(tag, "④ not-allowed → 마이크 권한 안내(🔒·버튼/자판) + 빠른 버튼 줄 반짝 강조", ("마이크 권한이 꺼져 있어요" in s["bubble"] and "🔒" in s["bubble"] and "버튼/자판" in s["bubble"] and cls["chips"] and cls["row"] and s["listening"] is False), {"bubble": s["bubble"], "cls": cls})
+    pg.wait_for_timeout(450)
+    s = st(pg); cp = pg.evaluate("window.__adPlay.countdownPause()")
+    chk(tag, "④ 오류 뒤에도 하트 그대로 · 마이크 꺼짐 · 카운트다운 재개", s["hearts"] == 3 and s["phase"] == "answer" and ("listen" not in cp["reasons"]) and (not s["listening"]), {"hearts": s["hearts"], "cp": cp, "listening": s["listening"]})
+    reset_cd(pg)
+    shot(pg, f"{tag}_02_error_not_allowed.png")
+    reset_cd(pg)
+
+    pg.wait_for_timeout(700)
+    pg.click("#pg-mic"); pg.wait_for_timeout(120)
+    pg.evaluate("window.__fakeError('no-speech')")
+    pg.wait_for_timeout(120)
+    s = st(pg)
+    chk(tag, "④ no-speech → '소리가 안 들렸어요! 한 번 더…' 안내", ("소리가 안 들렸어요" in s["bubble"] and "한 번 더" in s["bubble"] and s["hearts"] == 3), s["bubble"])
+
+    reset_cd(pg)
+    pg.wait_for_timeout(700)
+    pg.click("#pg-mic"); pg.wait_for_timeout(120)
+    pg.evaluate("window.__fakeError('network')")
+    pg.wait_for_timeout(120)
+    s = st(pg)
+    cls = pg.evaluate("document.querySelector('#pg-chips').classList.contains('pulse-hint')")
+    chk(tag, "④ network → '음성 인식이 막혀 있어요… 버튼/자판으로 똑같이' 안내 + 버튼 줄 반짝 강조", ("지금 브라우저에서 음성 인식이 막혀 있어요" in s["bubble"] and "버튼/자판" in s["bubble"] and cls), {"bubble": s["bubble"], "flash": cls})
+    pg.wait_for_timeout(1000)
+    cls_mid = pg.evaluate("document.querySelector('#pg-chips').classList.contains('pulse-hint')")
+    cleared = wait_for(pg, "!document.querySelector('#pg-chips').classList.contains('pulse-hint')", 1500)
+    chk(tag, "④ 버튼 줄 반짝 강조: 1초 넘게 유지 → 1.5초 뒤 해제", cls and cls_mid and cleared, {"cls": cls, "mid": cls_mid, "cleared": cleared})
+    reset_cd(pg)
+    shot(pg, f"{tag}_03_error_network.png")
+    reset_cd(pg)
+
+    # ---- ④-b recog.start() 예외 → 기존 인식기 abort 후 새로 시작 ----
+    reset_cd(pg)
+    before_n = pg.evaluate("window.__fakeSRList.length")
+    pg.evaluate("window.__fakeSRThrowNext = true")
+    pg.click("#pg-mic"); pg.wait_for_timeout(220)
+    s = st(pg)
+    info = pg.evaluate("({n: window.__fakeSRList.length, started: !!window.__fakeSR.started, prevAborted: !!(window.__fakeSRList[window.__fakeSRList.length - 2] && window.__fakeSRList[window.__fakeSRList.length - 2].aborted)})")
+    chk(tag, "④ recog.start() 예외 → abort 후 새 인식기로 다시 시작해 듣기 성공", s["listening"] and info["n"] == before_n + 2 and info["started"] and info["prevAborted"], {"listening": s["listening"], "info": info})
+    pg.click("#pg-mic"); pg.wait_for_timeout(450)
+    s = st(pg)
+    chk(tag, "🎤 듣는 중 한 번 더 누르면 중지 (listening=false)", s["listening"] is False, s["listening"])
+    wait_for(pg, "!window.__adPlay.countdownPause().paused", 2000)
+    reset_cd(pg)
+
+    # ---- ③ 중간 인식(interim) 실시간 말풍선 + 정답 즉시 실행 ----
+    pg.click("#pg-mic"); pg.wait_for_timeout(150)
+    pg.evaluate("(t) => window.__fakeEmit(t, false)", "우회전")
+    pg.wait_for_timeout(120)
+    s = st(pg)
+    chk(tag, "③ 잘못된 중간 인식(정답 직진 · 인식 '우회전') → 말풍선 '🎤 듣는 중: \"우회전\"'만 표시 · 실행/감점 0", ('🎤 듣는 중: "우회전"' in (s["bubble"] or "")) and s["phase"] == "answer" and s["stepCmd"] == "straight" and s["hearts"] == 3, {"bubble": s["bubble"], "phase": s["phase"], "hearts": s["hearts"]})
+    shot(pg, f"{tag}_01_interim_bubble.png")
+    pg.evaluate("(t) => window.__fakeEmit(t, false)", "직진")
+    pg.wait_for_timeout(60)
+    s = st(pg); last = pg.evaluate("window.__adLastInterim"); fs = pg.evaluate("({stopped: !!window.__fakeSR.stopped})")
+    chk(tag, "③ 중간 인식 '직진'(정답) → 최종(isFinal) 기다리지 않고 즉시 실행 + recog.stop()", s["phase"] == "moving" and fs["stopped"] and last and last.get("text") == "직진" and last.get("cmd") == "straight", {"phase": s["phase"], "stopped": fs["stopped"], "last": last})
+    finish(pg, 220)
+    s = st(pg)
+    chk(tag, "③ 즉시 실행 결과: 직진 완료 → 다음 단계 '우회전'", s["stepIndex"] == 1 and s["stepCmd"] == "right" and s["phase"] == "answer", {"step": s["stepIndex"], "cmd": s["stepCmd"]})
+
+    # 우회전 단계에서 중간 인식 '우회전' → 차 즉시 회전 · 뒤늦은 최종 결과 무시
+    pg.click("#pg-mic"); pg.wait_for_timeout(150)
+    pg.evaluate("(t) => window.__fakeEmit(t, false)", "좌회전")
+    pg.wait_for_timeout(100)
+    s = st(pg)
+    chk(tag, "③ 우회전 단계: 중간 인식 '좌회전' → 말풍선만 · 단계 유지", ('🎤 듣는 중: "좌회전"' in (s["bubble"] or "")) and s["stepCmd"] == "right" and s["hearts"] == 3, {"bubble": s["bubble"], "step": s["stepCmd"]})
+    pg.evaluate("(t) => window.__fakeEmit(t, false)", "우회전")
+    pg.wait_for_timeout(60)
+    s = st(pg); fs = pg.evaluate("({stopped: !!window.__fakeSR.stopped})")
+    chk(tag, "③ 중간 인식 '우회전' → 즉시 차 회전 시작(phase=moving) + recog.stop()", s["phase"] == "moving" and fs["stopped"] and s["stepCmd"] == "right", {"phase": s["phase"], "stopped": fs["stopped"]})
+    # 뒤늦게 도착한 최종 결과는 무시되어야 함
+    pg.evaluate("() => { const r = [{ transcript: '우회전' }]; r.isFinal = true; window.__fakeSR.onresult({ resultIndex: 0, results: [r] }); }")
+    pg.wait_for_timeout(80)
+    finish(pg, 220)
+    s = st(pg)
+    chk(tag, "③ 중간 인식 즉시 실행 후 뒤늦은 최종 결과 무시 · 우회전 완료(차 E · [1,0]) → 주차 단계", s["stepIndex"] == 2 and s["stepCmd"] == "park" and s["car"]["at"] == [1, 0] and s["car"]["dir"] == "E" and s["hearts"] == 3, {"step": s["stepIndex"], "cmd": s["stepCmd"], "car": s["car"], "hearts": s["hearts"]})
+
+    # 최종(isFinal) 결과 경로: '주차해' → 미션 완료
+    pg.click("#pg-mic"); pg.wait_for_timeout(150)
+    pg.evaluate("(t) => window.__fakeEmit(t, true)", "주차해")
+    pg.wait_for_timeout(120); finish(pg, 260)
+    s = st(pg)
+    chk(tag, "③ 최종(isFinal) 결과 '주차해' → 주차 실행 → 미션 완료 카드", s["completeOpen"] and s["doneCount"] == 1 and s["phase"] == "done", {"completeOpen": s["completeOpen"], "doneCount": s["doneCount"]})
+    shot(pg, f"{tag}_04_final_complete.png")
+
+    # ---- ⑤ 파서 확장: 기존 125 + STT 오인식 신규 = 전부 0오류 ----
+    all_cases = [{"text": t, "expect": e} for t, e in PARSER_CASES + STT_CASES]
+    pres = pg.evaluate("(cases) => cases.map(c => { const p = window.__ad.parseCommand(c.text); return { text: c.text, expect: c.expect, got: p.ok ? p.cmd : null }; })", all_cases)
+    pbad = [r for r in pres if r["got"] != r["expect"]]
+    chk(tag, f"⑤ 파서 확장: 기존 {len(PARSER_CASES)} + STT 오인식 {len(STT_CASES)} = {len(all_cases)}문장 0오류", len(pbad) == 0, f"ok={len(pres)-len(pbad)}/{len(pres)} bad={pbad[:4]}")
+
+    # ---- ⑥ 7개국어 잔존 한글 0 · 가로 넘침 0 · 콘솔/404 0 ----
+    ov = overflow(pg)
+    chk(tag, "⑥ 플레이 화면 가로 넘침 0px (데스크톱 1280)", ov["docW"] <= ov["innerW"] + 0.5 and len(ov["bad"]) == 0, ov)
+    i18 = pg.evaluate("""async () => {
+      const mod = await import('./js/data/i18n-dict.js?v=20261220-ad2');
+      const D = mod.DICT; const hangul = /[\\uAC00-\\uD7A3\\u3130-\\u318F]/;
+      let keys = 0; const bad = [];
+      for (const k of Object.keys(D)) {
+        keys++; const row = D[k];
+        if (!Array.isArray(row) || row.length !== 7) { bad.push(k + ' len'); continue; }
+        for (let i = 0; i < 7; i++) if (!row[i] || !String(row[i]).trim()) bad.push(k + '[' + i + '] empty');
+        for (let i = 1; i < 7; i++) if (hangul.test(row[i])) bad.push(k + '[' + i + '] hangul');
+      }
+      return { keys, bad: bad.slice(0, 8) };
+    }""")
+    chk(tag, f"⑥ 7개국어 사전 {i18['keys']}키 × 7언어: 잔존 한글 0 · 빈칸 0", len(i18["bad"]) == 0, i18)
+    reall = real_errors(logs)
+    chk(tag, "⑥ P0 콘솔 오류 0 · 404 0 · pageerror 0", len(reall["console"]) == 0 and len(reall["http"]) == 0 and len(reall["pageerror"]) == 0, {"console": reall["console"][:3], "http": reall["http"][:3], "pageerror": reall["pageerror"][:2]})
+    ctx.close()
+
+# =====================================================================
 def main():
     print(f"=== AI 드라이브 3D QA [{MODE}] BASE={BASE}", flush=True)
     with sync_playwright() as pw:
         b = launch(pw)
-        runs = [("desktop", run_desktop), ("mobile", run_mobile), ("fallback", run_fallback), ("i18n", run_lang)]
+        runs = [("desktop", run_desktop), ("mobile", run_mobile), ("fallback", run_fallback), ("i18n", run_lang), ("p0", run_p0)]
         for name, fn in runs:
             if ONLY and ONLY != name: continue
             t0 = time.time()

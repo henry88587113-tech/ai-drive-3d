@@ -3,8 +3,8 @@
 import {
   loadState, summary, deviceLearnerRow, sampleLearners, missionBreakdown, cmdBreakdown,
   MISSIONS, MISSION_MAP, CMD_IDS, DESTS, getLearningLang, getDoneCount,
-} from './store.js?v=20261220-ad1';
-import { DICT } from '../data/i18n-dict.js?v=20261220-ad1';
+} from './store.js?v=20261220-ad2';
+import { DICT } from '../data/i18n-dict.js?v=20261220-ad2';
 
 function missionKo(id) {
   const row = DICT[`mission.${id}.title`];

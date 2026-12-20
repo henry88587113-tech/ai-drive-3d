@@ -1,8 +1,8 @@
 // 🚗 AI 드라이브 · 내비게이션 3D — 홈(랜딩): 첫 화면에서 3D 도로로 바로 출발!
-import { t, esc } from '../core/i18n.js?v=20261220-ad1';
-import { header, bindHeader, openHowTo, footer } from './common.js?v=20261220-ad1';
-import { summary, TOTAL_MISSIONS } from '../core/store.js?v=20261220-ad1';
-import { DEST_IDS, DESTS, CMD_IDS, CMD_ICON } from '../data/game.js?v=20261220-ad1';
+import { t, esc } from '../core/i18n.js?v=20261220-ad2';
+import { header, bindHeader, openHowTo, footer } from './common.js?v=20261220-ad2';
+import { summary, TOTAL_MISSIONS } from '../core/store.js?v=20261220-ad2';
+import { DEST_IDS, DESTS, CMD_IDS, CMD_ICON } from '../data/game.js?v=20261220-ad2';
 
 export function mountHome(root, { rerender } = {}) {
   const sm = summary();
