@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "🚗 AI 드라이브 · 내비게이션 3D — 말문클릭 · 영고 전용",
+  "short_name": "AI 드라이브 3D",
+  "description": "내비가 말하면 말로 운전! 3D 도심 도로 8개 미션 · 음성 명령 10종 · 면허증 스탬프 · 한/영 운전 표현 도감 · 0원.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fff7e8",
+  "theme_color": "#16a566",
+  "categories": ["education", "games"],
+  "icons": [
+    { "src": "./assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
