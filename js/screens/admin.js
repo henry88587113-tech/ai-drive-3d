@@ -1,11 +1,11 @@
 // 🚗 AI 드라이브 · 내비게이션 3D — ⚙️ 전용 관리자 · 선생님 (샘플 데이터 배지 + 실제 기록 전환 + 엑셀 .xlsx 6시트)
-import { t, esc } from '../core/i18n.js?v=20261220-ad2';
-import { header, bindHeader, footer } from './common.js?v=20261220-ad2';
-import { openModal, closeModal, toast, ICON_X } from '../core/ui.js?v=20261220-ad2';
-import * as sfx from '../core/sfx.js?v=20261220-ad2';
-import * as store from '../core/store.js?v=20261220-ad2';
-import { exportDrivingReport } from '../core/excel.js?v=20261220-ad2';
-import { DESTS, TOTAL_MISSIONS } from '../data/game.js?v=20261220-ad2';
+import { t, esc } from '../core/i18n.js?v=20261221-muse1';
+import { header, bindHeader, footer } from './common.js?v=20261221-muse1';
+import { openModal, closeModal, toast, ICON_X } from '../core/ui.js?v=20261221-muse1';
+import * as sfx from '../core/sfx.js?v=20261221-muse1';
+import * as store from '../core/store.js?v=20261221-muse1';
+import { exportDrivingReport } from '../core/excel.js?v=20261221-muse1';
+import { DESTS, TOTAL_MISSIONS } from '../data/game.js?v=20261221-muse1';
 
 function fmtDur(ms) {
   const s = Math.max(0, Math.round((ms || 0) / 1000));

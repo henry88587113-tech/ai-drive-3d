@@ -1,7 +1,7 @@
-// 🚗 AI 드라이브 · 내비게이션 3D — 핵심 음성 명령 10종 해석기 (오프라인 0원 규칙 기반 · 한국어/English · 무공백 OK!)
+// 🚗 AI 드라이브 · 내비게이션 3D — 핵심 음성 명령 11종 해석기 (오프라인 0원 규칙 기반 · 한국어/English · 무공백 OK!)
 // 예) "우회전" · "오른쪽으로가" · "turnright" · "go straight" · "왼쪽차선으로바꿔" · "makeauturn" · "멈춰" · "park"
 // 우선순위: 차선변경 → 유턴 → 정지 → 천천히 → 경적 → 주차 → 직진 → 좌회전 → 우회전 → 출발
-import { CMD_IDS } from './game.js?v=20261220-ad2';
+import { CMD_IDS } from './game.js?v=20261221-muse1';
 
 export function normOf(s) {
   return String(s || '').toLowerCase()

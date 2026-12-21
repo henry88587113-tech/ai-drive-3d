@@ -1,6 +1,6 @@
 # 🧪 AI 드라이브 · 내비게이션 3D — QA 리포트
 
-- 일시: **2026-12-20 (KST)** · P0 수리 검증 반영 (`?v=20261220-ad2`, `sw.js ad3d-v2`, 커밋 `66e33de`)
+- 일시: **2026-12-20 (KST)** · P0 수리 검증 반영 (`?v=20261221-muse1`, `sw.js ad3d-v2`, 커밋 `66e33de`)
 - 대상: 로컬 (`/workspace/ai-drive-3d/`) · 라이브 (`https://henry88587113-tech.github.io/ai-drive-3d/`)
 - 자동 테스트: `tests/qa_ai_drive_3d.py` (Playwright · Chromium headless · SwiftShader)
 - 스크린샷·증빙: `/workspace/downloads/qa-ai-drive-3d/` (`desktop_*`, `mobile_*`, `fallback_*`, `p0_*`, `live-desktop_*`, `live-mobile_*`, `live-fallback_*`, `live-p0_*`, `*.xlsx`, `qa_results_local.json`, `qa_results_live.json`)

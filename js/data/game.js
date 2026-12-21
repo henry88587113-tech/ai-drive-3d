@@ -70,7 +70,7 @@ export const DESTS = {
 };
 export const DEST_IDS = ['cafe', 'hospital', 'store', 'airport', 'park'];
 
-// ---------- 핵심 음성 명령 (10종 · 차선 변경은 왼쪽/오른쪽 2키) ----------
+// ---------- 핵심 음성 명령 (11종 · 차선 변경은 왼쪽/오른쪽 2키) ----------
 export const CMD_IDS = ['straight', 'left', 'right', 'uturn', 'stop', 'slow', 'go', 'honk', 'laneLeft', 'laneRight', 'park'];
 export const CMD_ICON = {
   straight: '⬆️', left: '⬅️', right: '➡️', uturn: '↩️', stop: '🛑', slow: '🐢', go: '▶️',

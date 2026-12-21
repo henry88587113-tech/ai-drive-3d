@@ -104,6 +104,8 @@ def ensure_answer(pg):
 
 def expire_and_wait(pg, hearts_before=None, timeout=5000):
     """카운트다운을 바로 만료시키고, 실제 tick 이 처리할 때까지(하트 감소/페이즈 변화) 기다립니다."""
+    # 내비/실패 음성으로 잠시 멈춰 있으면(최대 5초) 풀린 뒤에 만료시켜요 (네트워크가 느린 환경에서도 결정적으로)
+    wait_for(pg, "!window.__adPlay.countdownPause().paused", 6500)
     pg.evaluate("window.__adPlay.expireCountdown()")
     t0 = time.time()
     while (time.time() - t0) * 1000 < timeout:
@@ -134,7 +136,7 @@ KO_CMD = {"straight": "직진", "left": "좌회전", "right": "우회전", "utur
 EN_CMD = {"straight": "go straight", "left": "turn left", "right": "turn right", "uturn": "make a u-turn", "stop": "stop", "slow": "slow down", "go": "go", "honk": "honk", "laneLeft": "change lane left", "laneRight": "change lane right", "park": "park"}
 
 # =====================================================================
-# 1) 명령 파서 전수 감사 (무공백 한·영 · 10종)
+# 1) 명령 파서 전수 감사 (무공백 한·영 · 11종)
 # =====================================================================
 PARSER_CASES = [
   # 직진
@@ -202,14 +204,14 @@ def audit_parser(pg, tag="parser"):
     res = pg.evaluate("""(cases) => cases.map(c => { const p = window.__ad.parseCommand(c.text); return { text: c.text, expect: c.expect, got: p.ok ? p.cmd : null, kw: p.keyword }; })""", cases)
     bad = [r for r in res if r["got"] != r["expect"]]
     cats = sorted(set(r["expect"] for r in res if r["expect"]))
-    chk(tag, f"파서 전수 감사 {len(cases)}건 (한·영 무공백·10종) 0오류", len(bad) == 0, f"ok={len(res)-len(bad)}/{len(res)} cats={len(cats)} bad={bad[:4]}")
+    chk(tag, f"파서 전수 감사 {len(cases)}건 (한·영 무공백·11종) 0오류", len(bad) == 0, f"ok={len(res)-len(bad)}/{len(res)} cats={len(cats)} bad={bad[:4]}")
     # STT 오인식 보강 문장 감사
     stt = [{"text": t, "expect": e} for t, e in STT_CASES]
     sres = pg.evaluate("""(cases) => cases.map(c => { const p = window.__ad.parseCommand(c.text); return { text: c.text, expect: c.expect, got: p.ok ? p.cmd : null, kw: p.keyword }; })""", stt)
     sbad = [r for r in sres if r["got"] != r["expect"]]
     chk(tag, f"STT 오인식 보강 {len(stt)}문장 (발음 오인식·exact 방지) 0오류", len(sbad) == 0, f"ok={len(sres)-len(sbad)}/{len(sres)} bad={sbad[:4]}")
     # 11개 명령 id 모두 커버
-    chk(tag, "파서가 10종 명령(차선 2키 포함 11개 id) 모두 인식", len(cats) == 11 and set(cats) == {"straight", "left", "right", "uturn", "stop", "slow", "go", "honk", "laneLeft", "laneRight", "park"}, cats)
+    chk(tag, "파서가 11종 명령(차선 2키 포함 11개 id) 모두 인식", len(cats) == 11 and set(cats) == {"straight", "left", "right", "uturn", "stop", "slow", "go", "honk", "laneLeft", "laneRight", "park"}, cats)
     # 칩 보기 3개(정답 포함)
     rc = pg.evaluate("""() => { const out=[]; for (const c of window.__ad.CMD_IDS) { const ch = window.__ad.makeRescueChoices(c, ({straight:['left','right'],left:['straight','right'],right:['straight','left'],uturn:['left','right'],stop:['go','straight'],slow:['go','straight'],go:['stop','slow'],honk:['stop','go'],laneLeft:['laneRight','straight'],laneRight:['laneLeft','straight'],park:['straight','stop']})[c]); out.push({c, n: ch.length, has: ch.includes(c), uniq: new Set(ch).size}); } return out; }""")
     chk(tag, "구제 칩 보기: 명령마다 3개·정답 포함·중복 0", all(x["n"] == 3 and x["has"] and x["uniq"] == 3 for x in rc), rc[:3])
@@ -241,7 +243,7 @@ def audit_routes(pg, tag="routes"):
     cov = {}
     for r in res:
         for c in r["steps"].split(">"): cov[c] = cov.get(c, 0) + 1
-    chk(tag, "8개 미션 합계 명령 10종 모두 등장", len(cov) == 11, cov)
+    chk(tag, "8개 미션 합계 명령 11종 모두 등장", len(cov) == 11, cov)
     ids = [r["id"] for r in res]
     chk(tag, "미션 ID 중복 0 (m1~m8)", len(set(ids)) == 8 and len(ids) == 8, ids)
 
@@ -276,7 +278,11 @@ def run_desktop(b, tag=None, live=False):
     nav = pg.evaluate("(() => { const e = document.querySelector('#pg-nav-text'); const r = e.getBoundingClientRect(); return { text: e.textContent, lines: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight||'18')) }; })()")
     chk(tag, "상단 1줄 📍 내비 배지 문구 (한국어 학습)", nav["text"] == "직진하세요!", nav)
     chk(tag, "데스크톱: 왼쪽 미션 패널 표시 & 미션 카드 숨김", pg.evaluate("(() => { const p = document.querySelector('#pg-panel'); const c = document.querySelector('#pg-missioncard'); return !p.classList.contains('m-collapsed') && p.classList.contains('desktop') && c.classList.contains('desk-hidden'); })()"))
-    chk(tag, "카운트다운 표시 (느리게=8초)", s["countdown"]["total"] == 8 and s["countdown"]["running"] and s["countdownVisible"], s["countdown"])
+    chk(tag, "🐢 느리게 ON → 시간 제한 없음 (타이머 숨김·미감소)", s["slow"] is True and s["countdown"]["running"] is False and (not s["countdownVisible"]), s["countdown"])
+    # 느리게 ON 에서는 타이머가 줄지 않고 시간 초과로 하트가 줄지 않는지 확인
+    pg.wait_for_timeout(1200)
+    s_later = st(pg)
+    chk(tag, "느리게 ON 1.2초 대기 → 하트 3 유지 · 실수 0", s_later["hearts"] == 3 and s_later["failsStep"] == 0 and (not s_later["countdownVisible"]), {"hearts": s_later["hearts"], "fails": s_later["failsStep"]})
 
     # ---- 🔊 듣기: 성우 음성 서버(younggo-voice-api) 1순위 ----
     reset_cd(pg)
@@ -302,10 +308,16 @@ def run_desktop(b, tag=None, live=False):
     shot(pg, f"{tag}_04_bump_fail.png")
 
     # ---- 실수 2(미응답): 타임아웃 → 구제 칩 3개 ----
+    # 느리게 ON 은 시간 제한이 없으므로, 타임아웃 경로는 🐢를 잠시 꺼서(보통 모드 = 30초) 검증
+    pg.click("#pg-slow"); pg.wait_for_timeout(250)
+    s_off = st(pg)
+    chk(tag, "🐢 느리게 OFF → 보통 모드 30초 카운트다운 시작", s_off["slow"] is False and s_off["countdown"]["total"] == 30 and s_off["countdown"]["running"] and s_off["countdownVisible"], s_off["countdown"])
     reset_cd(pg)
     before = st(pg)
     s = expire_and_wait(pg, hearts_before=before["hearts"])
     chk(tag, "미응답(시간 초과) → 빵빵! 쿵! + 하트 2→1 + 2번 실수 → 큰 그림 칩 3개 구제", s["hearts"] == 1 and s["failsStep"] == 2 and s["rescueOpen"] is True and len(s["rescueChoices"]) == 3 and s["rescueExpected"] == "right" and "right" in s["rescueChoices"] and s["countdown"]["running"] is False, {"hearts": s["hearts"], "rescueOpen": s["rescueOpen"], "choices": s["rescueChoices"]})
+    # 구제 뒤에는 다시 🐢 느리게 ON (시간 제한 없음)으로 돌려 놓는다
+    pg.click("#pg-slow"); pg.wait_for_timeout(200)
     chip = pg.evaluate("(() => { const g = document.querySelector('#pg-rescue-chips'); const r = g.getBoundingClientRect(); return { n: g.querySelectorAll('.chip').length, h: Math.round(r.height), vis: !document.querySelector('#pg-rescue').classList.contains('hidden') }; })()")
     chk(tag, "구제 칩: 큰 그림 버튼 3개 표시", chip["n"] == 3 and chip["vis"], chip)
     shot(pg, f"{tag}_05_rescue_chips.png")
@@ -334,10 +346,10 @@ def run_desktop(b, tag=None, live=False):
     reset_cd(pg)
     s = st(pg)
     chk(tag, "▶ 다음 미션 → m2 시작 (하트 3 회복)", s["missionId"] == "m2" and s["hearts"] == 3 and s["stepIndex"] == 0 and s["completeOpen"] is False, {"mission": s["missionId"], "hearts": s["hearts"]})
-    # 느리게 끄기 → 5초 카운트다운
+    # 느리게 끄기 → 30초 카운트다운
     pg.click("#pg-slow"); pg.wait_for_timeout(200)
     s = st(pg)
-    chk(tag, "🐢 느리게 OFF → 카운트다운 5초로 변경", s["slow"] is False and s["countdown"]["total"] == 5, {"slow": s["slow"], "cd": s["countdown"]})
+    chk(tag, "🐢 느리게 OFF → 카운트다운 30초로 변경", s["slow"] is False and s["countdown"]["total"] == 30, {"slow": s["slow"], "cd": s["countdown"]})
     # 하트 0까지 실패 (3번: 실패1 → 카운트다운 재시작, 실패2 → 구제, 실패3 → 하트0 → 재도전 팝업)
     reset_cd(pg)
     s = expire_and_wait(pg, hearts_before=3)
@@ -352,10 +364,13 @@ def run_desktop(b, tag=None, live=False):
     reset_cd(pg)
     s = expire_and_wait(pg, hearts_before=1)   # hearts 0 → retry card
     chk(tag, "하트 0 → 재도전 팝업 (이 구간부터 다시)", s["retryOpen"] is True and s["phase"] == "retry" and s["hearts"] == 0, {"retryOpen": s["retryOpen"], "hearts": s["hearts"]})
+    retry_html = pg.inner_text("#pg-retrycard")
+    chk(tag, "실패 팝업 제목: '다시 도전해 봐요!' (면허증 스탬프 오재사용 제거)", ("다시 도전해 봐요" in retry_html) and ("면허증 스탬프" not in retry_html) and ("License stamp" not in retry_html), retry_html.replace("\n", " | ")[:160])
     shot(pg, f"{tag}_07_retry_popup.png")
     pg.click("#pg-retry-here"); pg.wait_for_timeout(450)
     s = st(pg)
     chk(tag, "재도전 → 하트 3 회복·같은 단계부터 다시", s["retryOpen"] is False and s["hearts"] == 3 and s["stepIndex"] == 1 and s["phase"] == "answer", {"hearts": s["hearts"], "step": s["stepIndex"], "phase": s["phase"]})
+    chk(tag, "재도전 상태 정리: 실수 0 · 카운트다운 꺼짐(느리게 ON 이면 무제한) · 완료/구제 팝업 없음", s["failsStep"] == 0 and (not s["rescueOpen"]) and (not s["completeOpen"]) and (not s["animating"]) and ((s["slow"] and not s["countdown"]["running"]) or ((not s["slow"]) and s["countdown"]["running"] and s["countdown"]["total"] == 30)), {"fails": s["failsStep"], "cd": s["countdown"], "slow": s["slow"]})
     # 느리게 다시 켜기
     pg.click("#pg-slow"); pg.wait_for_timeout(150)
 
@@ -582,6 +597,8 @@ def run_mobile(b, tag=None, live=False):
     reset_cd(pg)
     shot(pg, f"{tag}_02_play.png")
     ensure_answer(pg)
+    # 🐢 느리게 ON 은 시간 제한 없음 → 카운트다운 배치·타임아웃 경로는 보통 모드(30초)로 전환해 검증
+    pg.evaluate("document.querySelector('#pg-slow').click()"); pg.wait_for_timeout(300)
     m = pg.evaluate("""() => {
       const q = (s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), b: Math.round(r.bottom), r: Math.round(r.right), disp: cs.display, vis: cs.visibility }; };
       const vh = window.innerHeight, vw = window.innerWidth;
@@ -602,6 +619,8 @@ def run_mobile(b, tag=None, live=False):
     chk(tag, "모바일 미션 카드 문구 표시", len(m["cardText"]) > 3 and len(m["navText"]) > 3, m["cardText"])
     dock = m["dockInner"]
     chk(tag, "모바일 도크: 화면 안 · 누르기 좋은 크기 (듣기/마이크 ≥ 44px)", dock["b"] <= m["vh"] + 0.5 and dock["x"] >= 0 and dock["r"] <= m["vw"] + 0.5 and pg.evaluate("document.querySelector('#pg-mic').getBoundingClientRect().height >= 44 && document.querySelector('#pg-listen').getBoundingClientRect().height >= 44"), dock)
+    chips_ok = pg.evaluate("""() => { const c = document.querySelector('#pg-chips'); const r = c.getBoundingClientRect(); const ch = [...c.querySelectorAll('.vcmd-chip')].map(x => x.getBoundingClientRect()); return { n: ch.length, allIn: ch.every(b => b.left >= r.left - 1 && b.right <= r.right + 1 && b.bottom <= r.bottom + 1 && b.top >= r.top - 1), sh: c.scrollHeight, ch: c.clientHeight, sw: c.scrollWidth, cw: c.clientWidth }; }""")
+    chk(tag, "모바일 명령 칩 11개: 줄바꿈으로 전부 보임(가로·세로 잘림 0)", chips_ok["n"] == 11 and chips_ok["allIn"] and chips_ok["sw"] <= chips_ok["cw"] + 1 and chips_ok["sh"] <= chips_ok["ch"] + 1, chips_ok)
 
     # 모바일 칩 탭 → 실행
     reset_cd(pg)
@@ -692,7 +711,7 @@ def run_lang(b, tag=None, live=False):
     ctx, pg, logs = newpage(b, viewport={"width": 1280, "height": 800}, locale="ko-KR")
     pg.goto(BASE + "#/", wait_until="load"); pg.wait_for_timeout(700)
     audit = pg.evaluate("""async () => {
-      const mod = await import('./js/data/i18n-dict.js?v=20261220-ad2');
+      const mod = await import('./js/data/i18n-dict.js?v=20261221-muse1');
       const D = mod.DICT; const langs = mod.LANGS.map(l => l.code);
       const hangul = /[\\uAC00-\\uD7A3\\u3130-\\u318F]/;
       const missing = []; const hangulLeak = []; const empty = [];
@@ -775,9 +794,11 @@ def run_p0(b, tag=None, live=False):
     ann = pg.evaluate("window.__adPlay && window.__adPlay.countdownPause ? window.__adPlay.countdownPause() : null")
     chk(tag, "① 진입 직후: 내비 안내(announce) 재생 중 카운트다운 일시정지('speech')", ok and ann and ann["paused"] and "speech" in ann["reasons"], ann)
     wait_for(pg, "!window.__adPlay.countdownPause().paused", 9000)
+    # 🐢 느리게 ON 은 시간 제한 없음(무제한)이므로, 카운트다운 일시정지 검증은 보통 모드(30초)로 전환해 확인
+    pg.evaluate("window.__adPlay.setSlowMode(false)"); pg.wait_for_timeout(180)
     reset_cd(pg)
-
-    # ---- ① 내비 음성 재생 중 타이머 미감소 ----
+    pc = pg.evaluate("window.__adPlay.state()")
+    chk(tag, "보통 모드 전환 → 30초 카운트다운 시작", pc["slow"] is False and pc["countdown"]["total"] == 30 and pc["countdown"]["running"] and pc["countdownVisible"], pc["countdown"])
     pg.evaluate("(t) => window.__adPlay.speakTest(t)", "앞으로 직진하세요! 천천히 안전하게 운전하세요!")
     pg.wait_for_timeout(160)
     c1 = pg.evaluate("window.__adPlay.countdownPause()")
@@ -931,7 +952,7 @@ def run_p0(b, tag=None, live=False):
     ov = overflow(pg)
     chk(tag, "⑥ 플레이 화면 가로 넘침 0px (데스크톱 1280)", ov["docW"] <= ov["innerW"] + 0.5 and len(ov["bad"]) == 0, ov)
     i18 = pg.evaluate("""async () => {
-      const mod = await import('./js/data/i18n-dict.js?v=20261220-ad2');
+      const mod = await import('./js/data/i18n-dict.js?v=20261221-muse1');
       const D = mod.DICT; const hangul = /[\\uAC00-\\uD7A3\\u3130-\\u318F]/;
       let keys = 0; const bad = [];
       for (const k of Object.keys(D)) {

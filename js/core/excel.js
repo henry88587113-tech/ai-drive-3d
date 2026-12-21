@@ -3,8 +3,8 @@
 import {
   loadState, summary, deviceLearnerRow, sampleLearners, missionBreakdown, cmdBreakdown,
   MISSIONS, MISSION_MAP, CMD_IDS, DESTS, getLearningLang, getDoneCount,
-} from './store.js?v=20261220-ad2';
-import { DICT } from '../data/i18n-dict.js?v=20261220-ad2';
+} from './store.js?v=20261221-muse1';
+import { DICT } from '../data/i18n-dict.js?v=20261221-muse1';
 
 function missionKo(id) {
   const row = DICT[`mission.${id}.title`];
@@ -72,7 +72,7 @@ export function buildWorkbook({ includeSample = true, state = null } = {}) {
     ['자유 길찾기 성공', `${sm.freeCount}/${sm.freeTotal}`],
     ['누적 플레이 시간', fmtDur(sm.playMs)],
     [],
-    ['[10종 명령별 성공/실수/구제]', '이 기기 성공', '이 기기 실수', '이 기기 구제', '샘플 성공', '샘플 실수'],
+    ['[11종 명령별 성공/실수/구제]', '이 기기 성공', '이 기기 실수', '이 기기 구제', '샘플 성공', '샘플 실수'],
     ...cmds.map((c) => [cmdKo(c.id), c.ok, c.fail, c.rescue, includeSample ? c.sampleOk : '', includeSample ? c.sampleFail : '']),
     [],
     ['[최근 7일]', '명령', '완료 미션', '실수', '플레이(초)'],
@@ -103,7 +103,7 @@ export function buildWorkbook({ includeSample = true, state = null } = {}) {
   ws3['!cols'] = [{ wch: 7 }, { wch: 34 }, { wch: 12 }, { wch: 7 }, { wch: 14 }, { wch: 20 }, { wch: 11 }, { wch: 22 }, { wch: 9 }, { wch: 7 }, { wch: 7 }, { wch: 13 }];
   XLSX.utils.book_append_sheet(wb, ws3, '미션별');
 
-  // 4) 명령별 (10종)
+  // 4) 명령별 (11종)
   const cHead = ['명령', 'Command id', '이 기기 성공', '이 기기 실수', '말로', '자판', '버튼', '그림 칩 구제', '샘플 성공', '샘플 실수', '샘플 구제'];
   const cRows = cmds.map((c) => [
     cmdKo(c.id), c.id, c.ok, c.fail, c.voice, c.key, c.click, c.rescue,

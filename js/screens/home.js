@@ -1,8 +1,8 @@
 // 🚗 AI 드라이브 · 내비게이션 3D — 홈(랜딩): 첫 화면에서 3D 도로로 바로 출발!
-import { t, esc } from '../core/i18n.js?v=20261220-ad2';
-import { header, bindHeader, openHowTo, footer } from './common.js?v=20261220-ad2';
-import { summary, TOTAL_MISSIONS } from '../core/store.js?v=20261220-ad2';
-import { DEST_IDS, DESTS, CMD_IDS, CMD_ICON } from '../data/game.js?v=20261220-ad2';
+import { t, esc } from '../core/i18n.js?v=20261221-muse1';
+import { header, bindHeader, openHowTo, footer } from './common.js?v=20261221-muse1';
+import { summary, TOTAL_MISSIONS } from '../core/store.js?v=20261221-muse1';
+import { DEST_IDS, DESTS, CMD_IDS, CMD_ICON } from '../data/game.js?v=20261221-muse1';
 
 export function mountHome(root, { rerender } = {}) {
   const sm = summary();
@@ -48,7 +48,7 @@ export function mountHome(root, { rerender } = {}) {
           </div>
           <div class="hero-stats">
             <div class="hero-stat"><b>8</b><span>${esc(t('home.statMissions'))}</span></div>
-            <div class="hero-stat"><b>10</b><span>${esc(t('home.statCmds'))}</span></div>
+            <div class="hero-stat"><b>11</b><span>${esc(t('home.statCmds'))}</span></div>
             <div class="hero-stat"><b>7</b><span>${esc(t('home.statLangs'))}</span></div>
             <div class="hero-stat"><b>0</b><span>${esc(t('home.statFree'))}</span></div>
           </div>
@@ -100,7 +100,7 @@ export function mountHome(root, { rerender } = {}) {
     <section class="section" id="cmds">
       <div class="section-head">
         <div>
-          <div class="kicker">10 VOICE COMMANDS</div>
+          <div class="kicker">11 VOICE COMMANDS</div>
           <h2>${esc(t('home.cmdsTitle'))}</h2>
           <p class="section-sub">${esc(t('home.cmdsSub'))}</p>
         </div>
@@ -132,7 +132,6 @@ export function mountHome(root, { rerender } = {}) {
 
     <section class="section quick-row">
       <a class="quick-card" href="#/book"><b>${esc(t('nav.book'))}</b><span>${esc(t('book.sub'))}</span></a>
-      <a class="quick-card" href="#/admin"><b>${esc(t('nav.admin'))}</b><span>${esc(t('admin.sub'))}</span></a>
       <button type="button" class="quick-card qc-btn" id="home-how"><b>${esc(t('nav.guide'))}</b><span>${esc(t('how.title'))}</span></button>
     </section>
     ${footer()}

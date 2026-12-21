@@ -1,18 +1,18 @@
 // 🚗 AI 드라이브 · 내비게이션 3D — 앱 라우터 (#/ , #/play, #/play?mode=2d, #/play?mode=free, #/book, #/admin)
-import { mountHome } from './screens/home.js?v=20261220-ad2';
-import { mountPlay } from './screens/play.js?v=20261220-ad2';
-import { mountBook } from './screens/book.js?v=20261220-ad2';
-import { mountAdmin } from './screens/admin.js?v=20261220-ad2';
-import { closeModal } from './core/ui.js?v=20261220-ad2';
-import { initPwa } from './core/pwa.js?v=20261220-ad2';
-import { getLang, setLang, LANGS } from './core/i18n.js?v=20261220-ad2';
-import * as store from './core/store.js?v=20261220-ad2';
+import { mountHome } from './screens/home.js?v=20261221-muse1';
+import { mountPlay } from './screens/play.js?v=20261221-muse1';
+import { mountBook } from './screens/book.js?v=20261221-muse1';
+import { mountAdmin } from './screens/admin.js?v=20261221-muse1';
+import { closeModal } from './core/ui.js?v=20261221-muse1';
+import { initPwa } from './core/pwa.js?v=20261221-muse1';
+import { getLang, setLang, LANGS } from './core/i18n.js?v=20261221-muse1';
+import * as store from './core/store.js?v=20261221-muse1';
 import {
   MISSIONS, TOTAL_MISSIONS, DESTS, DEST_IDS, CMD_IDS, FREE_DESTS, FREE_START, FREE_HINTS, TIERS,
   initDriveState, nextDriveState, buildManeuver, navTextFor, tierFor,
-} from './data/game.js?v=20261220-ad2';
-import { parseCommand, makeRescueChoices } from './data/commands.js?v=20261220-ad2';
-import { speak, stopSpeak, ttsSupported, rateToPct, getLastTts, getTtsLog, VOICES, VOICE_API_BASE } from './core/tts.js?v=20261220-ad2';
+} from './data/game.js?v=20261221-muse1';
+import { parseCommand, makeRescueChoices } from './data/commands.js?v=20261221-muse1';
+import { speak, stopSpeak, ttsSupported, rateToPct, getLastTts, getTtsLog, VOICES, VOICE_API_BASE } from './core/tts.js?v=20261221-muse1';
 
 const root = document.getElementById('app');
 let cleanup = null;

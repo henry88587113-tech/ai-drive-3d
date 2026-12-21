@@ -1,24 +1,24 @@
 // 🚗 AI 드라이브 · 내비게이션 3D — 3D 도심 도로 운전 화면
 // · ① 내비 따라 운전(안내 → 카운트다운 → 말/자판/버튼 → 부드럽게 실행) ② 자유 길찾기(목적지를 주고 스스로 말로 운전)
 // · 실수/미응답 → "빵빵! 쿵!" 하트 -1 · 두 번 실수하면 큰 그림 칩 3개 구제 · 하트 0 → 재도전 팝업
-// · 황금 표준: 모바일 3D 80%+ 오픈 · 상단 1줄 📍 지금 할 일 · 하단 슬림바 · 🐢 느리게(0.75배속·8초) 기본 ON
-import { createStage, THREE } from '../three/engine.js?v=20261220-ad2';
-import { createCity } from '../three/drive3d.js?v=20261220-ad2';
-import { t, tFor, esc, setLang, getLang, LANGS } from '../core/i18n.js?v=20261220-ad2';
-import { toast, ICON_X, openModal, closeModal } from '../core/ui.js?v=20261220-ad2';
-import * as sfx from '../core/sfx.js?v=20261220-ad2';
-import { speak, stopSpeak, unlockAudio } from '../core/tts.js?v=20261220-ad2';
-import * as store from '../core/store.js?v=20261220-ad2';
-import { speechSupported, createRecognizer, SPEECH_LANG } from '../core/voice.js?v=20261220-ad2';
-import { reportWebGLError, showWebGLFallback, isWebGLError } from '../core/webgl-fallback.js?v=20261220-ad2';
-import { langDropHtml, HUB_URL } from './common.js?v=20261220-ad2';
-import { mountInstallButtons, triggerInstall } from '../core/pwa.js?v=20261220-ad2';
+// · 황금 표준: 모바일 3D 80%+ 오픈 · 상단 1줄 📍 지금 할 일 · 하단 슬림바 · 🐢 느리게(0.75배속·시간 제한 없음) 기본 ON
+import { createStage, THREE } from '../three/engine.js?v=20261221-muse1';
+import { createCity } from '../three/drive3d.js?v=20261221-muse1';
+import { t, tFor, esc, setLang, getLang, LANGS } from '../core/i18n.js?v=20261221-muse1';
+import { toast, ICON_X, openModal, closeModal } from '../core/ui.js?v=20261221-muse1';
+import * as sfx from '../core/sfx.js?v=20261221-muse1';
+import { speak, stopSpeak, unlockAudio } from '../core/tts.js?v=20261221-muse1';
+import * as store from '../core/store.js?v=20261221-muse1';
+import { speechSupported, createRecognizer, SPEECH_LANG } from '../core/voice.js?v=20261221-muse1';
+import { reportWebGLError, showWebGLFallback, isWebGLError } from '../core/webgl-fallback.js?v=20261221-muse1';
+import { langDropHtml, HUB_URL } from './common.js?v=20261221-muse1';
+import { mountInstallButtons, triggerInstall } from '../core/pwa.js?v=20261221-muse1';
 import {
   MISSIONS, MISSION_MAP, TOTAL_MISSIONS, DESTS, DEST_IDS, CMD_IDS, CMD_ICON, CMD_DISTRACTORS, FREE_DESTS, FREE_START, FREE_HINTS,
   navTextFor, praiseFor, failHintFor, BUMP_TEXT, initDriveState, buildManeuver, pathLength, pointAt,
   centerOf, stopLine, bayPoint, DIRV, rotLeft, rotRight, oppDir, yawOfDir, tierFor, pickMission, TIERS,
-} from '../data/game.js?v=20261220-ad2';
-import { parseCommand, makeRescueChoices } from '../data/commands.js?v=20261220-ad2';
+} from '../data/game.js?v=20261221-muse1';
+import { parseCommand, makeRescueChoices } from '../data/commands.js?v=20261221-muse1';
 
 const FREE_MODE = 'free', LISTEN_MODE = 'listen';
 
@@ -195,6 +195,9 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
   // 2D 미니맵 운전 보드 (WebGL 없이 안전 우회)
   // =====================================================================
   const MAP = { x: (x) => ((x + 52) / 104) * 100, z: (z) => ((z + 52) / 104) * 100 };
+  const ROADS_2D = [-24, 0, 24];
+  const boardSigForce = new Map();
+  const boardT0 = Date.now();
   const b2 = { car: null, arrow: null, ped: null, bus: null, constr: null, ring: null, destTiles: {} };
   let board2dSignalTimer = 0;
   function mount2DBoard() {
@@ -210,11 +213,11 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
       html += `<div class="b2d-road v" style="left:${MAP.x(r - 4)}%;width:${(8 / 104) * 100}%"></div>`;
       html += `<div class="b2d-road h" style="top:${MAP.z(r - 4)}%;height:${(8 / 104) * 100}%"></div>`;
     });
-    // 사거리 + 신호등 점
-    [-24, 0, 24].forEach((cx) => [-24, 0, 24].forEach((cz) => {
+    // 사거리 + 신호등 점 (남북 ns · 동서 ew 두 표시가 항상 서로 반대 색 → 한 색만 켜짐)
+    ROADS_2D.forEach((cx, i) => ROADS_2D.forEach((cz, j) => {
       html += `<div class="b2d-cross" style="left:${MAP.x(cx - 4)}%;top:${MAP.z(cz - 4)}%;width:${(8 / 104) * 100}%;height:${(8 / 104) * 100}%"></div>`;
-      html += `<span class="b2d-sig" data-sig="1" style="left:${MAP.x(cx + 5)}%;top:${MAP.z(cz + 5)}%">🟢</span>`;
-      html += `<span class="b2d-sig" data-sig="1" style="left:${MAP.x(cx - 5)}%;top:${MAP.z(cz - 5)}%">🔴</span>`;
+      html += `<span class="b2d-sig" data-at="${i},${j}" data-axis="ns" style="left:${MAP.x(cx + 5)}%;top:${MAP.z(cz + 5)}%">🟢</span>`;
+      html += `<span class="b2d-sig" data-at="${i},${j}" data-axis="ew" style="left:${MAP.x(cx - 5)}%;top:${MAP.z(cz - 5)}%">🔴</span>`;
     }));
     // 주차 베이 + 목적지 타일
     DEST_IDS.forEach((id) => {
@@ -247,9 +250,17 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
     b2.constr = el.board2d.querySelector('#b2d-constr');
     b2.ring = el.board2d.querySelector('#b2d-ring');
     board2dSignalTimer = setInterval(() => {
-      const on = Math.floor(Date.now() / 2600) % 2 === 0;
-      el.board2d.querySelectorAll('.b2d-sig').forEach((s) => { s.textContent = (s.style.left > '50%') === on ? '🟢' : '🔴'; });
-    }, 800);
+      const cyc = ((Date.now() - boardT0) / 1000) % 16;
+      let ns = 'green', ew = 'red';
+      if (cyc >= 7 && cyc < 8.5) { ns = 'yellow'; ew = 'red'; }
+      else if (cyc >= 8.5 && cyc < 14.5) { ns = 'red'; ew = 'green'; }
+      else if (cyc >= 14.5) { ns = 'red'; ew = 'yellow'; }
+      el.board2d.querySelectorAll('.b2d-sig').forEach((s) => {
+        const f = boardSigForce.get(s.dataset.at || '');
+        const st = s.dataset.axis === 'ns' ? (f && f.ns ? f.ns : ns) : (f && f.ew ? f.ew : ew);
+        s.textContent = st === 'green' ? '🟢' : st === 'yellow' ? '🟡' : '🔴';
+      });
+    }, 400);
     cleanups.push(() => clearInterval(board2dSignalTimer));
     board = {
       setHint(kind, x, z, yaw) {
@@ -280,7 +291,8 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
       hideBus() { b2.bus.classList.add('hidden'); },
       bounce() { b2.car.classList.remove('bounce'); void b2.car.offsetWidth; b2.car.classList.add('bounce'); },
       honkWaves() { b2.car.classList.remove('honk'); void b2.car.offsetWidth; b2.car.classList.add('honk'); },
-      setSignal() {}, clearAllSignals() {},
+      setSignal(at, axisState) { if (!at) return; boardSigForce.set(at.join(','), axisState ? { ...axisState } : null); },
+      clearAllSignals() { boardSigForce.clear(); },
     };
   }
   function update2D(dt) {
@@ -320,6 +332,7 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
     stage.resize();
     if (query.low === '1') { try { stage.setLowQuality(true); } catch (_) {} }
     city = createCity(stage);
+    try { city.setDestNames(cityDestNames()); } catch (_) {}
     stage.addUpdate((dt) => tick(dt));
     stage.start();
     return true;
@@ -369,10 +382,34 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
     v.hideHint(); v.hidePedestrian(); v.clearConstruction(); v.hideBus(); v.clearAllSignals();
   }
 
+  // 3D 간판·목적지 라벨을 화면 언어에 맞춥니다 (영문 화면에 한글 간판 누출 0)
+  function cityDestNames() { const o = {}; DEST_IDS.forEach((id) => { o[id] = t(`dest.${id}`); }); return o; }
+  function cityDestLabel(id) {
+    const d = DESTS[id]; if (!d) return '';
+    const l = getLang();
+    if (l === 'ko') return d.parkName.ko;
+    if (l === 'en') return d.parkName.en;
+    return `${t(d.nameKey)} · P`;
+  }
+  function applyCityLang() {
+    if (city) { try { city.setDestNames(cityDestNames()); } catch (_) {} }
+    if (el.board2d) {
+      el.board2d.querySelectorAll('.b2d-dest').forEach((n) => {
+        const b = n.querySelector('b'); const id = n.dataset.dest;
+        if (b && DESTS[id]) b.textContent = t(DESTS[id].nameKey);
+      });
+    }
+    const v = visApi();
+    if (v && destIdNow()) {
+      if (S.phase === 'answer' && S.mission) setupStepVisuals(currentStep());
+      else if (isFree()) v.setDestination(destIdNow(), cityDestLabel(destIdNow()));
+    }
+  }
+
   function setupStepVisuals(step) {
     const v = visApi(); if (!v) return;
     clearTransientVisuals();
-    v.setDestination(destIdNow());
+    v.setDestination(destIdNow(), cityDestLabel(destIdNow()));
     const c = S.car; const C = centerOf(c.at); const vv = DIRV[c.dir];
     const yawDir = yawOfDir(c.dir);
     if (!step) return;
@@ -412,7 +449,7 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
   function setupFreeVisuals() {
     const v = visApi(); if (!v) return;
     clearTransientVisuals();
-    v.setDestination(S.free.dest);
+    v.setDestination(S.free.dest, cityDestLabel(S.free.dest));
   }
 
   // =====================================================================
@@ -538,8 +575,7 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
         <div class="pp-hint">💡 ${esc(t('book.legend'))}</div>
         <div class="pp-links">
           <a href="#/book">${esc(t('nav.book'))}</a>
-          <a href="#/admin">${esc(t('nav.admin'))}</a>
-          <a href="${HUB_URL}">${esc(t('nav.hub'))}</a>
+          <a href="${HUB_URL}" target="_blank" rel="noopener">${esc(t('nav.hub'))}</a>
         </div>`;
     } else if (S.mission) {
       const step = currentStep();
@@ -562,8 +598,7 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
         <div class="pp-hint">💡 ${esc(t(`mission.${S.mission.id}.hint`))}</div>
         <div class="pp-links">
           <a href="#/book">${esc(t('nav.book'))}</a>
-          <a href="#/admin">${esc(t('nav.admin'))}</a>
-          <a href="${HUB_URL}">${esc(t('nav.hub'))}</a>
+          <a href="${HUB_URL}" target="_blank" rel="noopener">${esc(t('nav.hub'))}</a>
         </div>`;
     } else {
       el.panel.innerHTML = `<div class="pp-empty">${esc(t('play.allDoneTitle'))}</div>`;
@@ -584,6 +619,7 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
   function updateCountdownUi() {
     const active = S.phase === 'answer' && S.countdown.running;
     el.countdown.hidden = !active;
+    el.page.classList.toggle('is-untimed', !active);
     if (!active) return;
     const remain = Math.max(0, S.countdown.remain);
     el.cdNum.textContent = String(Math.max(0, Math.ceil(remain)));
@@ -616,8 +652,15 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
   // =====================================================================
   // 카운트다운 · 실패 · 구제 · 재도전
   // =====================================================================
+  const NORMAL_LIMIT_SEC = 30; // 보통 모드: 초1·70대도 여유 있게 답할 수 있는 넉넉한 30초
   function startCountdown() {
-    const total = S.slow ? 8 : 5;
+    if (S.slow) {
+      // 🐢 느리게 ON = 시간 제한 없음(무제한 연습): 타이머가 줄지 않고 시간 초과 실패도 없어요.
+      S.countdown.total = 0; S.countdown.remain = 0; S.countdown.lastTick = 0; S.countdown.running = false;
+      updateCountdownUi();
+      return;
+    }
+    const total = NORMAL_LIMIT_SEC;
     S.countdown.total = total; S.countdown.remain = total; S.countdown.lastTick = Math.ceil(total);
     S.countdown.deadline = performance.now() + total * 1000;
     if (countdownPaused()) cdPause.since = performance.now(); // 멈춘 상태에서 새로 시작해도 꺼진 시점부터 정확히 재개
@@ -658,7 +701,7 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
     el.retryCard.innerHTML = `
       <div class="fc-inner retry-inner">
         <div class="cp-emoji">🩹</div>
-        <div class="fc-kicker">${esc(t('play.license'))}</div>
+        <div class="fc-kicker">${esc(t('play.retryTitle'))}</div>
         <div class="fc-name">${esc(t('play.heartsEmptyTitle'))}</div>
         <p class="fc-desc">${esc(t('play.heartsEmptyBody'))}</p>
         <div class="cp-actions">
@@ -673,8 +716,12 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
   function onRetryHere() {
     if (!isFree() && !S.mission) return;
     hideRetry(); el.page.classList.remove('is-modal');
-    S.hearts = 3; S.failsStep = 0; updateHearts();
-    if (isFree()) { S.phase = 'free'; setupFreeVisuals(); announceFree(); updateAll(); return; }
+    // 다시 시작할 때는 타이머·말풍선·애니메이션·하트·실수/구제 횟수를 모두 처음 상태로 맞춥니다.
+    resetCountdownPause(); stopSpeak(); S.anim = null; S.countdown.running = false;
+    try { recog && recog.abort && recog.abort(); } catch (_) {}
+    setListening(false);
+    S.hearts = 3; S.failsStep = 0; S.missionFails = 0; S.missionRescues = 0; updateHearts();
+    if (isFree()) { S.phase = 'free'; setupFreeVisuals(); updateAll(); announceFree(); return; }
     S.phase = 'answer'; beginStep();
   }
 
@@ -1018,7 +1065,7 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
   function toggleSlow() {
     S.slow = store.setSlowMode(!S.slow);
     updateSlowUi(); renderPanel();
-    if (S.phase === 'answer' && S.countdown.running) startCountdown();
+    if (S.phase === 'answer') startCountdown(); // 느리게 ON → 무제한(타이머 숨김) · OFF → 30초 시작
     if (isFree() && S.phase === 'free') announceFree();
   }
 
@@ -1217,7 +1264,7 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
     setLang(code);
     const cur = LANGS.find((l) => l.code === code) || LANGS[0];
     document.querySelectorAll('[data-lang-label]').forEach((n) => { n.textContent = cur.name; });
-    updateAll(); if (S.mission || isFree()) renderPanel();
+    updateAll(); if (S.mission || isFree()) renderPanel(); applyCityLang();
   });
   const onResize = () => { applyPanelUi(); };
   window.addEventListener('resize', onResize);
@@ -1288,7 +1335,7 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
     }),
     simListening: (on) => setListening(on),
     speakTest: (text) => { speakSafe(String(text || ''), S.lang, { rate: 1, tag: 'qa' }); },
-    speechPauseTest: () => pauseCountdownFor('speech'),
+    speechPauseTest: () => { ++ttsSeq; pauseCountdownFor('speech'); },
     retryHere: () => onRetryHere(),
     nextMission: () => startRound(),
     startRound,
@@ -1300,6 +1347,7 @@ export function mountPlay(root, { query = {}, rerender } = {}) {
     listen: () => onListen(),
     city: () => city, stage: () => stage, board: () => board,
     store,
+    limits: () => ({ normal: NORMAL_LIMIT_SEC, slow: 0 }),
   };
 
   return () => {

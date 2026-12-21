@@ -1,7 +1,7 @@
 // 🚗 AI 드라이브 · 내비게이션 3D — Three.js r160 렌더링 엔진 (로컬 번들 · 외부 CDN 없음)
 // · 밝은 마을 주광 · 부드러운 그림자 · 하늘 그라데이션 · 안개 · 캔버스 텍스처 유틸
 // · WebGL 화면 만들기: 안티앨리어싱·고성능 옵션이 막힌 기기·브라우저는 antialias:false 로 딱 1번만 다시 시도
-import * as THREE from '../vendor/three.module.min.js?v=20261220-ad2';
+import * as THREE from '../vendor/three.module.min.js?v=20261221-muse1';
 export { THREE };
 
 export function createStage(canvas, { shadowSize = 1536, pixelRatioCap = 1.5 } = {}) {

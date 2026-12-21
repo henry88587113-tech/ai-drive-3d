@@ -1,7 +1,7 @@
 // 🚗 AI 드라이브 · 내비게이션 3D — 공통 헤더(🌐 7개국어 드롭다운 · 🏠 홈 · 📲 앱 설치) · 사용법 모달 · 푸터
-import { t, getLang, setLang, LANGS, esc } from '../core/i18n.js?v=20261220-ad2';
-import { openModal, closeModal, ICON_X } from '../core/ui.js?v=20261220-ad2';
-import { mountInstallButtons } from '../core/pwa.js?v=20261220-ad2';
+import { t, getLang, setLang, LANGS, esc } from '../core/i18n.js?v=20261221-muse1';
+import { openModal, closeModal, ICON_X } from '../core/ui.js?v=20261221-muse1';
+import { mountInstallButtons } from '../core/pwa.js?v=20261221-muse1';
 
 export const HUB_URL = 'https://henry88587113-tech.github.io/playon-3d/#/';
 export const HUB_HOME = 'https://henry88587113-tech.github.io/playon-3d/#/';
@@ -19,20 +19,20 @@ export function langDropHtml() {
 }
 
 export function header(active = 'home') {
+  // 일반 화면에는 관리자 버튼을 노출하지 않습니다. (선생님 전용 관리자는 주소 끝에 #/admin 을 붙여 열어요.)
   const nav = [
     ['play', '#/play', t('nav.play')],
     ['book', '#/book', t('nav.book')],
-    ['admin', '#/admin', t('nav.admin')],
   ];
   return `
   <header class="topbar notranslate" translate="no">
-    <a class="hub-link" href="${HUB_URL}" id="hub-back-link">${esc(t('nav.hub'))}</a>
+    <a class="hub-link" href="${HUB_URL}" id="hub-back-link" target="_blank" rel="noopener">${esc(t('nav.hub'))}</a>
     <a class="brand" href="#/">
       <span class="brand-ico">🚗</span>
       <span>${esc(t('brand.name'))}<small>${esc(t('brand.sub'))}</small></span>
     </a>
     <nav class="topnav" aria-label="Main">
-      <a class="hub-home-link" href="${HUB_HOME}" id="hub-home-link" title="PLAY ON 3D ${esc(t('nav.hubHome').replace('🏠 ', ''))}">${esc(t('nav.hubHome'))}</a>
+      <a class="hub-home-link" href="${HUB_HOME}" id="hub-home-link" target="_blank" rel="noopener" title="PLAY ON 3D ${esc(t('nav.hubHome').replace('🏠 ', ''))}">${esc(t('nav.hubHome'))}</a>
       ${nav.map(([id, href, label]) => `<a href="${href}" class="${active === id ? 'on' : ''}" data-nav="${id}">${esc(label)}</a>`).join('')}
       <button type="button" id="nav-how">${esc(t('nav.guide'))}</button>
     </nav>
@@ -75,7 +75,7 @@ export function openHowTo() {
 export function footer() {
   return `<footer class="site-foot notranslate" translate="no">
     <span>${esc(t('home.foot'))}</span>
-    <span>© 2026 AI DRIVE 3D · <a href="${HUB_HOME}">PLAY ON 3D</a></span>
+    <span>© 2026 AI DRIVE 3D · <a href="${HUB_HOME}" target="_blank" rel="noopener">PLAY ON 3D</a></span>
   </footer>`;
 }
 

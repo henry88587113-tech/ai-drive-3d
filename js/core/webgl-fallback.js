@@ -2,7 +2,7 @@
 // · 딱딱한 영문 오류 대신 7개국어 친절 안내 + [🔄 다시 시도] + [🎨 2D 마을 지도로 바로 놀기]
 // · 3D 없이도 2D 마을 지도 모드(#/play?mode=2d)에서 미션·영수증 도감·AI 듣기가 그대로 동작합니다.
 // · 오류는 error-reporter.js 로 runtime_errors 에 자동 보고합니다.
-import { t, esc } from './i18n.js?v=20261220-ad2';
+import { t, esc } from './i18n.js?v=20261221-muse1';
 
 export function isWebGLError(err) {
   if (!err) return false;

@@ -1,8 +1,8 @@
 // 🚗 AI 드라이브 · 내비게이션 3D — 살아 숨 쉬는 밝은 3D 도심 도로 (사거리·횡단보도·신호등·유턴·공사장·버스·목적지 5곳)
 // · 모든 것이 코드로 만든 절차적 3D (외부 모델·이미지 파일 0개 → 0원 · 빠른 로딩)
 // · 3x3 사거리 격자(24 간격) + 외곽 도로. 오른쪽 통행 2차선.
-import { THREE, canvasTex, std, makeLabelSprite } from './engine.js?v=20261220-ad2';
-import { DIRV, centerOf, stopLine, bayPoint, DESTS, DEST_IDS, WORLD_HALF, rightVec } from '../data/game.js?v=20261220-ad2';
+import { THREE, canvasTex, std, makeLabelSprite } from './engine.js?v=20261221-muse1';
+import { DIRV, centerOf, stopLine, bayPoint, DESTS, DEST_IDS, WORLD_HALF, rightVec } from '../data/game.js?v=20261221-muse1';
 
 const ROADS = [-24, 0, 24];      // 사거리 x·z 좌표
 const ROAD_HALF = 4;             // 아스팔트 반폭 (2차선)
@@ -266,7 +266,22 @@ export function createCity(stage) {
     return tex;
   }
   const roofMatGray = std('#cfd6de', { rough: 0.9 });
-  function makeBuilding({ x, z, w, d, h, color, glass = '#bfe9ff', roof = '#c7ced7', lit = true, front = 'S', sign = '', accent = '#ffcf5a', signH = 0.62 }) {
+  // 간판(목적지 이름)은 화면 언어에 맞춰 다시 그립니다 — 영문 화면에 한글 간판이 남지 않도록.
+  const signSlots = {};
+  const SIGN_EMOJI = { cafe: '☕', hospital: '🏥', store: '🏪', airport: '✈️', park: '🌳' };
+  const SIGN_DEFAULT = { cafe: 'Cafe', hospital: 'Hospital', store: 'Store', airport: 'Airport', park: 'Park' };
+  const signSprites = {};
+  function refreshSigns(names = {}) {
+    Object.keys(signSlots).forEach((key) => {
+      const slot = signSlots[key];
+      const old = signSprites[key];
+      if (old) { scene.remove(old); try { old.material.map?.dispose?.(); old.material.dispose?.(); } catch (_) {} }
+      const label = `${SIGN_EMOJI[key] || ''} ${names[key] || SIGN_DEFAULT[key]}`.trim();
+      const sp = makeLabelSprite(label, { bg: 'rgba(255,255,255,0.96)', color: '#1f3b2a', border: slot.accent, fontSize: 56, h: slot.h, scale: 1 });
+      sp.position.set(slot.x, slot.y, slot.z); scene.add(sp); signSprites[key] = sp;
+    });
+  }
+  function makeBuilding({ x, z, w, d, h, color, glass = '#bfe9ff', roof = '#c7ced7', lit = true, front = 'S', sign = '', signKey = null, accent = '#ffcf5a', signH = 0.62 }) {
     const grp = new THREE.Group(); grp.position.set(x, 0, z);
     const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ map: windowTex(color, glass, lit), roughness: 0.85, metalness: 0.02 }));
     body.position.y = h / 2; body.castShadow = true; body.receiveShadow = true; grp.add(body);
@@ -287,7 +302,9 @@ export function createCity(stage) {
     aw.castShadow = true; grp.add(aw);
     scene.add(grp);
     let sp = null;
-    if (sign) {
+    if (signKey) {
+      signSlots[signKey] = { x: x + dirV[0] * (halfDepth + 0.6), y: h + 1.55, z: z + dirV[1] * (halfDepth + 0.6), accent, h: signH };
+    } else if (sign) {
       sp = makeLabelSprite(sign, { bg: 'rgba(255,255,255,0.96)', color: '#1f3b2a', border: accent, fontSize: 56, h: signH, scale: 1 });
       sp.position.set(x + dirV[0] * (halfDepth + 0.6), h + 1.55, z + dirV[1] * (halfDepth + 0.6));
       scene.add(sp);
@@ -297,7 +314,7 @@ export function createCity(stage) {
 
   // ---------- 5개 목적지 랜드마크 ----------
   // ☕ 카페 (B00 · 중심 -12,-11.5 / 앞면 북쪽 → 주차 베이)
-  makeBuilding({ x: -12, z: -11.5, w: 9, d: 8, h: 4.4, color: '#f3e3c8', glass: '#cdefff', roof: '#8b5a2b', front: 'N', sign: '☕ 카페 · Cafe', accent: '#b07a3f' });
+  makeBuilding({ x: -12, z: -11.5, w: 9, d: 8, h: 4.4, color: '#f3e3c8', glass: '#cdefff', roof: '#8b5a2b', front: 'N', signKey: 'cafe', accent: '#b07a3f' });
   {
     // 커피잔 장식
     const cup = new THREE.Group(); cup.position.set(-8.2, 0, -16.9);
@@ -308,20 +325,20 @@ export function createCity(stage) {
     scene.add(cup);
   }
   // 🏥 병원 (B11 · 중심 12,11.5 / 앞면 북쪽)
-  makeBuilding({ x: 12, z: 11.5, w: 12, d: 10, h: 7, color: '#f7f9fb', glass: '#bfe9ff', roof: '#d7dde4', front: 'N', sign: '🏥 병원 · Hospital', accent: '#e2564a', signH: 0.66 });
+  makeBuilding({ x: 12, z: 11.5, w: 12, d: 10, h: 7, color: '#f7f9fb', glass: '#bfe9ff', roof: '#d7dde4', front: 'N', signKey: 'hospital', accent: '#e2564a', signH: 0.66 });
   {
     const crossMat = new THREE.MeshStandardMaterial({ color: '#e2564a', emissive: '#e2564a', emissiveIntensity: 0.35, roughness: 0.5 });
     const ch = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.85, 0.22), crossMat); ch.position.set(12, 5.4, 6.38); scene.add(ch);
     const cv = new THREE.Mesh(new THREE.BoxGeometry(0.85, 3.4, 0.22), crossMat); cv.position.set(12, 5.4, 6.38); scene.add(cv);
   }
   // 🏪 편의점 (동쪽 외곽 · 36,8 / 앞면 서쪽 → 주차 베이 29.6,6)
-  makeBuilding({ x: 36, z: 8, w: 9, d: 10, h: 4.6, color: '#2fbf8f', glass: '#d9f7ff', roof: '#1d8f69', front: 'W', sign: '🏪 편의점 · Store', accent: '#ffffff' });
+  makeBuilding({ x: 36, z: 8, w: 9, d: 10, h: 4.6, color: '#2fbf8f', glass: '#d9f7ff', roof: '#1d8f69', front: 'W', signKey: 'store', accent: '#ffffff' });
   {
     const s24 = makeLabelSprite('24', { bg: '#ffcf5a', color: '#5a3b00', border: '#ffffff', fontSize: 72, h: 0.9, scale: 1 });
     s24.position.set(32.6, 6.1, 5.2); scene.add(s24);
   }
   // ✈️ 공항 (북쪽 외곽 · 13,-38 / 앞면 남쪽)
-  makeBuilding({ x: 13, z: -38, w: 12, d: 8, h: 6.2, color: '#dfeefa', glass: '#a9dcff', roof: '#3f7fc4', front: 'S', sign: '✈️ 공항 · Airport', accent: '#2f8fe0', signH: 0.7 });
+  makeBuilding({ x: 13, z: -38, w: 12, d: 8, h: 6.2, color: '#dfeefa', glass: '#a9dcff', roof: '#3f7fc4', front: 'S', signKey: 'airport', accent: '#2f8fe0', signH: 0.7 });
   {
     // 관제탑
     const tower = new THREE.Group(); tower.position.set(5.2, 0, -37);
@@ -347,8 +364,7 @@ export function createCity(stage) {
     const archMat = std('#16a566', { rough: 0.6 });
     [-1.9, 1.9].forEach((dz) => { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 3.3, 10), archMat); post.position.set(-31.2, 1.65, 18 + dz); post.castShadow = true; pk.add(post); });
     const arc = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.2, 8, 20, Math.PI), archMat); arc.position.set(-31.2, 3.3, 18); arc.rotation.y = Math.PI / 2; pk.add(arc);
-    const sign = makeLabelSprite('🌳 공원 · Park', { bg: 'rgba(255,255,255,0.96)', color: '#1f5a33', border: '#2e9e5b', fontSize: 56, h: 0.6, scale: 1 });
-    sign.position.set(-31.2, 5.4, 18); pk.add(sign);
+    signSlots.park = { x: -31.2, y: 5.4, z: 18, accent: '#2e9e5b', h: 0.6 };
     // 연못 분수
     const f1 = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 0.5, 16), std('#e8dfcd', { rough: 0.9 })); f1.position.set(-38.5, 0.35, 30.5); pk.add(f1);
     const f2 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 1.3, 10), new THREE.MeshStandardMaterial({ color: '#bfeaff', transparent: true, opacity: 0.8, roughness: 0.1 })); f2.position.set(-38.5, 1.2, 30.5); pk.add(f2);
@@ -437,13 +453,16 @@ export function createCity(stage) {
     const ew = makeSignalPost(cx - 5.1, cz - 5.1, 'ew'); // 동서 도로
     signalMap.set(key, { ns: ns.lamps, ew: ew.lamps, force: null, cx, cz });
   }));
+  const SIG_COLORS = { red: '#ff3b30', yellow: '#ffcc00', green: '#2ed573' };
+  // 항상 딱 한 색만 켜지게: 꺼진 등은 색·발광 모두 0으로 만들어 빨강·초록이 동시에 보이지 않습니다.
   function applySignalLamps(lamps, state) {
-    lamps.red.emissiveIntensity = state === 'red' ? 2.4 : 0.05;
-    lamps.yellow.emissiveIntensity = state === 'yellow' ? 2.4 : 0.05;
-    lamps.green.emissiveIntensity = state === 'green' ? 2.4 : 0.05;
-    lamps.red.color.set(state === 'red' ? '#ff3b30' : '#2a2f35');
-    lamps.yellow.color.set(state === 'yellow' ? '#ffcc00' : '#2a2f35');
-    lamps.green.color.set(state === 'green' ? '#2ed573' : '#2a2f35');
+    ['red', 'yellow', 'green'].forEach((name) => {
+      const m = lamps[name]; const on = state === name;
+      m.emissiveIntensity = on ? 2.6 : 0;
+      m.emissive.set(on ? SIG_COLORS[name] : '#000000');
+      m.color.set(on ? SIG_COLORS[name] : '#20242a');
+      m.needsUpdate = true;
+    });
   }
   let sigAcc = 0;
   updaters.push((dt, t) => {
@@ -762,6 +781,8 @@ export function createCity(stage) {
     updaters.forEach((fn) => { try { fn(dt, t, realDt); } catch (e) { console.warn('[city updater]', e); } });
   });
 
+  refreshSigns();
+
   const api = {
     setCarPose(x, z, yaw, opts = {}) {
       pose.x = x; pose.z = z; pose.yaw = yaw;
@@ -791,13 +812,14 @@ export function createCity(stage) {
       hintMesh.visible = true; hint.visible = true; hint.pulse = 0;
     },
     hideHint() { hintMesh.visible = false; hint.visible = false; },
-    setDestination(destId) {
+    setDestNames(names) { try { refreshSigns(names || {}); } catch (_) {} },
+    setDestination(destId, labelText) {
       if (!destId || !DESTS[destId]) { destMarker.visible = false; if (destLabel) destLabel.visible = false; return; }
       const d = DESTS[destId];
       destMarker.visible = true;
       destMarker.position.set(d.bay.x, 0, d.bay.z);
       if (destLabel) { scene.remove(destLabel); destLabel.material.map?.dispose?.(); destLabel.material.dispose?.(); destLabel = null; }
-      const label = makeLabelSprite(`${d.parkName.ko} · ${d.parkName.en}`, { bg: 'rgba(255,255,255,0.96)', color: '#1f3b2a', border: d.accent, fontSize: 54, h: 0.62, scale: 1 });
+      const label = makeLabelSprite(labelText || d.parkName.en, { bg: 'rgba(255,255,255,0.96)', color: '#1f3b2a', border: d.accent, fontSize: 54, h: 0.62, scale: 1 });
       label.position.set(d.coord.x, 7.2, d.coord.z);
       scene.add(label); destLabel = label;
     },
